@@ -2,7 +2,7 @@
 
 Minimalist phone app with privacy in mind, for Android 11+ on phones with arm64. No internet permission, no Google Play services, no ads, no tracking.
 
-**[Download the test version](https://github.com/t0ma5/Phone/releases)**, about 3 MB. Open the APK on the phone to install it. It starts on a real phone, but nobody has made a call with it yet. Keep your old phone app, so you can change back at any time.
+**[Download the test version](https://github.com/t0ma5/Phone/releases)**, about 3 MB. Open the APK on the phone to install it. It starts on a real phone, and simulated calls work, but nobody has made a real call with it yet. Keep your old phone app, so you can change back at any time.
 
 ![Three phones: an incoming call with a red button "Decline" and a green button "Answer", the page during a call, and the list of all calls](docs/pictures/calls.png)
 
@@ -84,7 +84,7 @@ It doesn't ask for the internet, the microphone, your location or your files. Du
 
 ## Build it yourself
 
-JDK 21 and the Android SDK are needed. `./gradlew assembleDebug` makes a test version, `./gradlew testDebugUnitTest` runs the tests. The APK is only for arm64, so an emulator on a normal PC can't run it.
+JDK 21 and the Android SDK are needed. `./gradlew assembleDebug` makes a test version, `./gradlew testDebugUnitTest` runs the tests. The APK is only for arm64. Emulators with Android 16 and Google APIs can run it on a normal PC too. The workflow "Calls in an emulator" does that on GitHub, with simulated calls.
 
 The plan and the choices behind it are in [docs/PLAN.md](docs/PLAN.md).
 

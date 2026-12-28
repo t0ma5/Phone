@@ -53,11 +53,12 @@ def radio():
     return adb("logcat", "-d", "-b", "radio")
 
 
-# Now and then the simulated radio drops a call by itself as soon as it is answered: Android said ANSWER, and nobody said HANGUP
+# Now and then the simulated radio drops a call by itself as soon as it is answered: Android said ANSWER, nobody said HANGUP,
+# and the next list of the calls is empty
 def radio_dropped_it():
-    log = radio()
-    last = log.rfind("> ANSWER")
-    return last >= 0 and "> HANGUP" not in log[last:] and "from INCOMING to DISCONNECTED" in log[last:]
+    before, answered, after = radio().rpartition("> ANSWER")
+    calls = re.search("< GET_CURRENT_CALLS ([{].*)", after)
+    return bool(answered and calls and calls.group(1).startswith("{}") and "> HANGUP" not in after[:calls.start()])
 
 
 def picture(name):

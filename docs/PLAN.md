@@ -6,8 +6,8 @@ Gallery and NoteSync. English only, dark by default. No internet permission, no 
 A step is done when its tests are green. Steps 1 and 2 are only done when they were tried on a real phone too. Nothing is built, locally or
 on GitHub, before the owner says so.
 
-**28 December 2026:** all seven steps and the four features below are written. It builds on GitHub, the tests are green, and it starts on the OnePlus 13R. Nobody has
-made a call with it yet, so steps 1 and 2 are not done. Fable has read all of the code twice, and what it found was checked and put right, except this:
+**28 December 2026:** all seven steps and the four features below are written. It builds on GitHub, the tests are green, and it starts on the OnePlus 13R. Simulated
+calls work in an emulator, see "Tests". Nobody has made a real call with it yet, so steps 1 and 2 are not done. Fable has read all of the code twice, and what it found was checked and put right, except this:
 
 - If a very long row of calls with one number is not read to its end yet, deleting it leaves the older ones.
 - The notification of a reminder stays if they have talked while it was already showing.
@@ -23,7 +23,7 @@ made a call with it yet, so steps 1 and 2 are not done. Fable has read all of th
 - Callers who aren't in the contacts: a setting, off at first. They don't ring, but stay in the history and in a notification.
 - It is tried on a OnePlus 13R with Android 16.
 - "Allow restricted settings" works as in Messages, taken over from there.
-- Only one build, arm64. No second one for an emulator.
+- Only one build, arm64. No second one for an emulator: the one on GitHub translates the APK for phones.
 - "Decline" is red and "Answer" is green.
 - "Allow restricted settings", and why calls can't be recorded, are explained in the README.
 - From the popular wishes for Fossify Phone: "Silence", which number of a contact it was, always begin with the speaker, name of the SIM, keys that hide while
@@ -253,7 +253,15 @@ Not added: a daily backup of the calls and searching by company (maybe later), d
 ## Tests
 
 - Robolectric with a pretend history and pretend calls. Screenshots in dark and light, at normal and largest font, 360 dp wide.
-- No test makes the app really ring, as there is no emulator. So each version that changes `calls/` is tried by hand first, see below.
+- **Simulated calls in an emulator** with Android 16, on GitHub: workflow "Calls in an emulator", `.github/emulator/calls.py`. Only when started by hand, about ten minutes, and
+  apart from the builds, so it can't stop a release. It takes the APK of the latest release, or of a run of the workflow "Android" (its number is in the address):
+  `gh workflow run emulator.yml -R t0ma5/Phone --ref main -f run=NUMBER`. The result is on the page of the run, with pictures.
+  - It tries: decline and answer in the notification, on the page, and on a locked phone with a PIN. Mute, hanging up on both sides, two calls with hold and swap, calling, a missed
+    call, a reminder after a restart, unknown callers and their second try.
+  - It can't: sound, the speaker (it has only that one), Bluetooth, what OnePlus changes, and a second call that comes in, because its radio doesn't pass that on.
+  - Its radio sometimes drops a call the moment it is answered. The test sees that in the log and tries again.
+  - It found on its first day that "Answer" in the notification asked for the PIN on a locked phone.
+- Each version that changes `calls/` is still tried by hand first, see below.
 - Must hold: 10,000 calls scroll smoothly. "Answer" is there before the name is. No case of two calls ends without "Hang up".
 - Android 17 is not installed on this PC, so tests and builds run on GitHub.
 
