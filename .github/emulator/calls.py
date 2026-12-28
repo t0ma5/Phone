@@ -24,6 +24,11 @@ class Failed(Exception):
     pass
 
 
+# The emulator can't do it, so it says nothing about the app
+class Impossible(Exception):
+    pass
+
+
 def adb(*words, check=False, seconds=60):
     try:
         done = subprocess.run(["adb", *words], capture_output=True, text=True, errors="replace", timeout=seconds)
@@ -41,7 +46,18 @@ def shell(line, **more):
 
 
 def gsm(line):
-    adb("emu", "gsm", *line.split())
+    return adb("emu", "gsm", *line.split()).strip()
+
+
+def radio():
+    return adb("logcat", "-d", "-b", "radio")
+
+
+# Now and then the simulated radio drops a call by itself as soon as it is answered: Android said ANSWER, and nobody said HANGUP
+def radio_dropped_it():
+    log = radio()
+    last = log.rfind("> ANSWER")
+    return last >= 0 and "> HANGUP" not in log[last:] and "from INCOMING to DISCONNECTED" in log[last:]
 
 
 def picture(name):
@@ -161,10 +177,28 @@ def test(name):
         print("::group::" + name, flush=True)
         adb("logcat", "-c")
         problem = ""
-        try:
-            body()
-        except Failed as e:
-            problem = str(e)
+        tries = 0
+        while True:
+            tries += 1
+            try:
+                body()
+            except Impossible as e:
+                results.append((name, None, str(e)))
+                print("NOT POSSIBLE HERE", e)
+                print("::endgroup::", flush=True)
+                end_all()
+                home()
+                return
+            except Failed as e:
+                if tries < 4 and radio_dropped_it():
+                    print("The radio of the emulator dropped the call, once more")
+                    end_all()
+                    home()
+                    adb("logcat", "-c")
+                    continue
+                problem = str(e)
+            break
+        if problem:
             picture("failed-" + body.__name__)
             with open(f"{OUT}/{body.__name__}.txt", "w", encoding="utf-8") as file:
                 file.write(adb("logcat", "-d", "-b", "main,system,radio,events") + shell("dumpsys telecom"))
@@ -174,7 +208,7 @@ def test(name):
         errors = [line for line in adb("logcat", "-d", "-s", "Phone:W").splitlines() if " Phone" in line]
         if errors:
             print("\n".join(errors[-30:]))
-        results.append((name, problem))
+        results.append((name, not problem, problem))
         print("FAILED " + problem if problem else "OK")
         print("::endgroup::", flush=True)
         end_all()
@@ -311,27 +345,45 @@ def locked_notification():
     answer_locked("locked-notification", lambda: tap("Answer"))
 
 
-@test("A second call comes up again, hold and swap")
+@test("A second call, dialed: hold and swap")
+def two_calls():
+    ring(ANNA)
+    tap("Answer")
+    wait_state(TALKING)
+    see("Keypad")
+    shell(f"am start -W -a android.intent.action.DIAL -d tel:{OTHER} {APP}")
+    tap("Call")
+    time.sleep(4)
+    gsm(f"accept {OTHER}")
+    see("Swap", 30)
+    picture("two-calls")
+    tap("Swap")
+    time.sleep(3)
+    picture("swapped")
+    see("Anna", part=True)
+    tap("Hang up")
+    time.sleep(4)
+    picture("one-left")
+    if state() != TALKING:
+        raise Failed("both calls are gone")
+
+
+@test("A second call comes in: does it come up again?")
 def second():
     ring(ANNA)
     tap("Answer")
     wait_state(TALKING)
     see("Keypad")
     home()
-    gsm(f"call {OTHER}")
+    said = gsm(f"call {OTHER}")
+    time.sleep(5)
+    if ",WAITING," not in radio() and "UNSOL_CALL_RING" not in radio().split("> ANSWER")[-1]:
+        raise Impossible(f"the simulated radio has no second incoming call: {said}, {gsm('list')}")
     see("Answer")
     picture("second-call")
     tap("Answer")
     see("Swap", 30)
-    picture("two-calls")
-    tap("Swap")
-    time.sleep(3)
-    picture("swapped")
-    tap("Hang up")
-    time.sleep(3)
-    picture("one-left")
-    if state() != TALKING:
-        raise Failed("both calls are gone")
+    picture("second-answered")
 
 
 @test("Calling from the dial pad")
@@ -421,11 +473,12 @@ def unknown():
     picture("second-try")
 
 
-bad = [name for name, problem in results if problem]
+bad = [name for name, is_good, _ in results if is_good is False]
 lines = ["| Test | Result |", "|---|---|"]
-for name, problem in results:
-    lines.append(f"| {name} | {'**failed**: ' + problem[:600].replace('|', ' ').replace(chr(10), ' ') if problem else 'passed'} |")
-    print("FAILED" if problem else "passed", "-", name, "-", problem[:1500])
+for name, is_good, note in results:
+    word = {True: "passed", False: "FAILED", None: "IMPOSSIBLE"}[is_good]
+    lines.append(f"| {name} | {word} {note[:600].replace('|', ' ').replace(chr(10), ' ')} |")
+    print(word, "-", name, "-", note[:1500])
 if "GITHUB_STEP_SUMMARY" in os.environ:
     with open(os.environ["GITHUB_STEP_SUMMARY"], "a", encoding="utf-8") as file:
         file.write("\n".join(lines) + "\n")
