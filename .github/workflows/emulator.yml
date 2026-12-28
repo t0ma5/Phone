@@ -9,6 +9,10 @@ on:
         description: "Number in the address of a run of the workflow Android, to test its APK. Empty: the latest release."
         type: string
         default: ""
+      only:
+        description: "Words in the names of the tests to run, with commas. Empty: all."
+        type: string
+        default: ""
 
 permissions:
   contents: read
@@ -46,6 +50,8 @@ jobs:
           sudo udevadm control --reload-rules
           sudo udevadm trigger --name-match=kvm
       - name: Calls
+        env:
+          ONLY: ${{ inputs.only }}
         uses: ReactiveCircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d # v2.38.0
         with:
           api-level: 36

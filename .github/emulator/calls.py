@@ -1,4 +1,5 @@
 # Simulated calls in an emulator: python3 calls.py phone.apk folder-for-pictures
+# ONLY="locked,second" runs only the tests with these words in their names.
 # The people and numbers are made up. Each test goes on after a failed one.
 import os
 import re
@@ -8,6 +9,7 @@ import time
 import xml.etree.ElementTree as ET
 
 APK, OUT = sys.argv[1], sys.argv[2]
+ONLY = [word.strip().lower() for word in os.environ.get("ONLY", "").split(",") if word.strip()]
 APP = "phone.app"
 ANNA, STRANGER, OTHER, SPAM = "6505550101", "6505550202", "6505550303", "6505550404"
 PIN = "1234"
@@ -154,6 +156,8 @@ def ring(number):
 
 def test(name):
     def run(body):
+        if ONLY and not any(word in name.lower() for word in ONLY):
+            return
         print("::group::" + name, flush=True)
         adb("logcat", "-c")
         problem = ""
@@ -162,6 +166,8 @@ def test(name):
         except Failed as e:
             problem = str(e)
             picture("failed-" + body.__name__)
+            with open(f"{OUT}/{body.__name__}.txt", "w", encoding="utf-8") as file:
+                file.write(adb("logcat", "-d", "-b", "main,system,radio,events") + shell("dumpsys telecom"))
         crash = adb("logcat", "-d", "-b", "crash")
         if APP in crash:
             problem += " CRASH: " + crash[-3000:]
@@ -415,8 +421,6 @@ def unknown():
     picture("second-try")
 
 
-with open(f"{OUT}/log.txt", "w", encoding="utf-8") as file:
-    file.write(adb("logcat", "-d"))
 bad = [name for name, problem in results if problem]
 lines = ["| Test | Result |", "|---|---|"]
 for name, problem in results:

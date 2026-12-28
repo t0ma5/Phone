@@ -163,7 +163,7 @@ class Notifications(private val app: PhoneApp) {
     private fun canTurnSpeaker(sound: Sound) = sound.ways.size > 1 && sound.ways.any { it.kind == WayKind.SPEAKER }
 
     private fun textOf(info: Info) = when (info.phase) {
-        Phase.RINGING -> R.string.incoming_call
+        Phase.RINGING -> if (info.isQuiet) R.string.silent_call else R.string.incoming_call
         Phase.CHOOSING_SIM -> R.string.which_sim
         Phase.DIALING -> R.string.calling
         Phase.HELD -> R.string.on_hold
