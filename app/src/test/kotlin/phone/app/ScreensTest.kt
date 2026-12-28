@@ -15,6 +15,7 @@ import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTouchInput
 import java.io.File
 import java.time.Duration
@@ -124,6 +125,15 @@ class ScreensTest {
     }
 
     @Test
+    @Config(qualifiers = "w740dp-h360dp-land-xhdpi")
+    fun `dial pad sideways`() {
+        rule.onNodeWithContentDescription("Dial pad").performClick()
+        rule.waitForText("Call")
+        rule.onNodeWithText("Call").assertIsDisplayed()
+        rule.picture("dial-sideways")
+    }
+
+    @Test
     fun `favorites, one number, search and settings`() {
         rule.onNodeWithText("Favorites").performClick()
         rule.waitForText("Anna Maria")
@@ -198,6 +208,33 @@ class CallScreensTest {
         rule.onNodeWithText("Answer").assertIsDisplayed()
         rule.onNodeWithText("Decline").assertIsDisplayed()
         rule.picture("ringing-large")
+    }
+
+    @Test
+    @Config(qualifiers = "w740dp-h360dp-land-xhdpi")
+    fun `buttons are there with the phone held sideways too`() {
+        rule.waitForText("Answer")
+        rule.onNodeWithText("Answer").assertIsDisplayed()
+        rule.picture("ringing-sideways")
+        rule.onNodeWithText("Answer").performClick()
+        rule.waitForText("Keypad")
+        rule.onNodeWithText("Hang up").assertIsDisplayed()
+        rule.onNodeWithText("Keypad").performScrollTo().performClick()
+        rule.waitForText("Hide keys")
+        rule.onNodeWithText("Hang up").assertIsDisplayed()
+        rule.picture("talking-sideways")
+    }
+
+    @Test
+    fun `talking with the largest font`() {
+        RuntimeEnvironment.setFontScale(2f)
+        rule.onNodeWithText("Answer").performClick()
+        rule.waitForText("Keypad")
+        rule.picture("talking-large")
+        rule.onNodeWithText("Keypad").performScrollTo().performClick()
+        rule.waitForText("Hide keys")
+        rule.onNodeWithText("Hang up").assertIsDisplayed()
+        rule.picture("talking-keys-large")
     }
 
     @Test

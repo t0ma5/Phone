@@ -85,8 +85,7 @@ class Notifications(private val app: PhoneApp) {
         shown = now
         try {
             // In the foreground: Android doesn't stop the app then, and wants it for this kind of notification
-            val type = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) ServiceInfo.FOREGROUND_SERVICE_TYPE_PHONE_CALL else 0
-            ServiceCompat.startForeground(service, CALL_ID, build(info, name, isInForeground = true), type)
+            ServiceCompat.startForeground(service, CALL_ID, build(info, name, isInForeground = true), ServiceInfo.FOREGROUND_SERVICE_TYPE_PHONE_CALL)
         } catch (e: RuntimeException) {
             Log.e("Phone", "Not in the foreground", e)
             try {

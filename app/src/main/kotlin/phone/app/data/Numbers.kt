@@ -58,5 +58,8 @@ class Numbers(context: Context) {
     }
 }
 
+// For the lists: a number is not divided at the end of a line
+fun together(number: String): String = number.replace(' ', '\u00A0')
+
 // What can be dialed, without spaces and brackets
 fun digits(number: String): String = number.filter { it.isDigit() || it in "+*#,;" }

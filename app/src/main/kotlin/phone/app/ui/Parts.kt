@@ -67,6 +67,7 @@ import androidx.compose.ui.window.Dialog
 import phone.app.R
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.sp
 
 val SidePadding = 20.dp
@@ -109,7 +110,7 @@ fun LineButton(text: String, onClick: () -> Unit, modifier: Modifier = Modifier,
             .padding(horizontal = 18.dp),
         Alignment.Center,
     ) {
-        Caps(text, color = if (danger) colors.error else colors.onSurface)
+        Caps(text, style = MaterialTheme.typography.labelMedium.copy(textAlign = TextAlign.Center), color = if (danger) colors.error else colors.onSurface)
     }
 }
 

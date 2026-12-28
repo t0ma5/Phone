@@ -19,7 +19,10 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.IntrinsicSize
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
@@ -28,6 +31,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -42,6 +46,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -64,6 +69,7 @@ import phone.app.data.digits
 import phone.app.data.keyLetters
 import phone.app.data.matches
 import phone.app.data.secretOf
+import phone.app.data.together
 
 private const val MOST = 50
 
@@ -122,12 +128,14 @@ fun DialPage(app: PhoneApp, access: Access, messages: Messages, caller: Caller, 
             )
         }
     }) {
-        LazyColumn(Modifier.weight(1f).page(), list) {
+        // Held sideways there is only room for the keys or for the list. "Call" is always there.
+        val isLow = LocalConfiguration.current.screenHeightDp < 560
+        if (!isLow || !areKeysShown) LazyColumn(Modifier.weight(1f).page(), list) {
             items(matches, { "${it.name}\n${it.number}" }) { match ->
                 CallRow(match.name, match.note, { caller.call(match.number, before = match.before) }, { open(Place.Number(match.number)) })
             }
         }
-        Column(Modifier.page().navigationBarsPadding()) {
+        Column((if (isLow && areKeysShown) Modifier.weight(1f) else Modifier).page().navigationBarsPadding()) {
             HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
             if (access.isFlightMode) {
                 Text(
@@ -159,7 +167,7 @@ fun DialPage(app: PhoneApp, access: Access, messages: Messages, caller: Caller, 
                     ) { Icon(painterResource(R.drawable.ic_backspace), stringResource(R.string.delete_digit), Modifier.size(22.dp)) }
                 }
             }
-            if (areKeysShown) {
+            if (areKeysShown) Box(if (isLow) Modifier.weight(1f).verticalScroll(rememberScrollState()) else Modifier) {
                 PadKeys(app.settings.keySounds, onHold = { key ->
                     when {
                         key == '0' -> type('+')
@@ -202,7 +210,7 @@ fun find(app: PhoneApp, typed: String, people: List<Person>, entries: List<Entry
     return (rated + others).distinctBy { it.name to it.number }
 }
 
-fun noteOf(app: PhoneApp, person: Person) = listOf(person.kind, app.numbers.pretty(person.number)).filter { it.isNotEmpty() }.joinToString(" · ")
+fun noteOf(app: PhoneApp, person: Person) = listOf(person.kind, together(app.numbers.pretty(person.number))).filter { it.isNotEmpty() }.joinToString(" · ")
 
 private val rows = listOf("123", "456", "789", "*0#")
 
@@ -219,12 +227,14 @@ fun PadKeys(hasSound: Boolean, onHold: ((Char) -> Unit)? = null, onKey: (Char) -
     val voicemail = stringResource(R.string.voicemail)
     Column(Modifier.fillMaxWidth()) {
         for (row in rows) {
-            Row(Modifier.fillMaxWidth()) {
+            // All keys of a row are as high as the highest one
+            Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min)) {
                 for (key in row) {
                     val below = keyLetters[key] ?: if (key == '0' && onHold != null) "+" else ""
                     Column(
                         Modifier
                             .weight(1f)
+                            .fillMaxHeight()
                             .border(0.5.dp, colors.outlineVariant)
                             .combinedClickable(
                                 role = Role.Button,

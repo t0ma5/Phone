@@ -6,9 +6,9 @@ Gallery and NoteSync. English only, dark by default. No internet permission, no 
 A step is done when its tests are green. Steps 1 and 2 are only done when they were tried on a real phone too. Nothing is built, locally or
 on GitHub, before the owner says so.
 
-**28 December 2026:** the code of all seven steps is written, by wish of the owner in one go. It was never built, no test has run, and it was never on a
-phone. So no step is done yet. The first build on GitHub shows what doesn't compile. Fable has read all of it, and what it
-found was checked and put right. Left as it is: if a very long row of calls with one number is not read to its end yet, deleting it leaves the older ones.
+**28 December 2026:** the code of all seven steps is written, by wish of the owner in one go. It builds on GitHub and the tests are green, but it was never on
+a phone, so steps 1 and 2 are not done yet. Fable has read all of it, and what it found was checked and put right. Left as it is: if a very long row of calls with one number is
+not read to its end yet, deleting it leaves the older ones.
 
 ## Decided by the owner, 28 December 2026
 

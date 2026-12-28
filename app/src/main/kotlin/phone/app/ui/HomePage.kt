@@ -51,6 +51,7 @@ import phone.app.data.Group as CallGroup
 import phone.app.data.Kind
 import phone.app.data.Person
 import phone.app.data.group
+import phone.app.data.together
 
 private enum class Tab { CALLS, FAVORITES }
 
@@ -216,7 +217,7 @@ private fun noteOf(app: PhoneApp, entry: Entry): String {
     return listOfNotNull(
         stringResource(wordOf(entry.kind)),
         known?.kind?.ifEmpty { null },
-        if (known != null && known.contact in app.contacts.several) app.numbers.pretty(entry.number) else null,
+        if (known != null && known.contact in app.contacts.several) together(app.numbers.pretty(entry.number)) else null,
         if (app.sims.areSeveral) app.sims.find(entry.sim)?.name else null,
     ).joinToString(" · ")
 }
@@ -297,7 +298,7 @@ private fun Favorites(app: PhoneApp, access: Access, caller: Caller, open: (Plac
                 val usual = usualOf(app, numbers)
                 CallRow(
                     name = numbers.first().name,
-                    note = if (usual == null) numbers.joinToString(" · ") { it.kind } else listOf(usual.kind, app.numbers.pretty(usual.number)).filter { it.isNotEmpty() }.joinToString(" · "),
+                    note = if (usual == null) numbers.joinToString(" · ") { it.kind } else noteOf(app, usual),
                     onClick = { if (usual != null) caller.call(usual.number) else asked = numbers },
                     onDetails = { open(Place.Number((usual ?: numbers.first()).number)) },
                 )

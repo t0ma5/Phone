@@ -12,13 +12,17 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
@@ -31,6 +35,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -47,6 +52,7 @@ import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalAccessibilityManager
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -58,6 +64,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.delay
@@ -184,16 +191,26 @@ private fun rememberPhoto(app: PhoneApp, address: String): ImageBitmap? {
     return photo
 }
 
-// The upper part scrolls if there is no room, the buttons at the bottom are always there
+// middle is at the bottom, above the big buttons. If there is no room, for example with the phone held sideways, everything but
+// the big buttons scrolls: those must always be there.
 @Composable
-private fun CallColumn(top: @Composable ColumnScope.() -> Unit, bottom: @Composable ColumnScope.() -> Unit) {
+private fun CallColumn(top: @Composable ColumnScope.() -> Unit, middle: @Composable ColumnScope.() -> Unit, buttons: @Composable RowScope.() -> Unit = {}) {
     Column(Modifier.page().fillMaxSize().padding(horizontal = SidePadding)) {
-        Column(
-            Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()).padding(top = 48.dp, bottom = 16.dp),
-            Arrangement.spacedBy(8.dp), Alignment.CenterHorizontally, top,
-        )
-        Column(Modifier.fillMaxWidth().padding(bottom = 24.dp), Arrangement.spacedBy(12.dp), content = bottom)
+        BoxWithConstraints(Modifier.weight(1f).fillMaxWidth()) {
+            Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).heightIn(min = maxHeight), Arrangement.SpaceBetween) {
+                Column(Modifier.fillMaxWidth().padding(top = if (maxHeight < 360.dp) 12.dp else 48.dp, bottom = 16.dp), Arrangement.spacedBy(8.dp), Alignment.CenterHorizontally, top)
+                Column(Modifier.fillMaxWidth(), Arrangement.spacedBy(12.dp), content = middle)
+            }
+        }
+        Row(Modifier.fillMaxWidth().padding(top = 12.dp, bottom = 24.dp), Arrangement.spacedBy(24.dp), content = buttons)
     }
+}
+
+// Words in narrow buttons grow with the font of the phone, but only until they would be divided
+@Composable
+private fun UpTo(scale: Float, content: @Composable () -> Unit) {
+    val now = LocalDensity.current
+    CompositionLocalProvider(LocalDensity provides if (now.fontScale > scale) Density(now.density, scale) else now, content = content)
 }
 
 @Composable
@@ -213,34 +230,44 @@ private fun Ringing(app: PhoneApp, main: Info, others: List<Info>) {
     CallColumn({
         Who(app, main, stringResource(wordOf(main)))
         Others(app, others)
-    }) {
-        Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(12.dp)) {
+    }, {
+        val silence: @Composable (Modifier) -> Unit = { modifier ->
             LineButton(
                 stringResource(R.string.silence),
                 {
                     calls.silence(main.id)
                     app.dialing.silence()
                 },
-                Modifier.weight(1f), enabled = !main.isSilent,
+                modifier, enabled = !main.isSilent,
             )
-            if (main.canDeclineWithText && main.number.isNotEmpty()) LineButton(stringResource(R.string.send_message), { isWriting = true }, Modifier.weight(1f))
+        }
+        val write: @Composable (Modifier) -> Unit = { modifier -> LineButton(stringResource(R.string.send_message), { isWriting = true }, modifier) }
+        val canWrite = main.canDeclineWithText && main.number.isNotEmpty()
+        // Below each other with large text
+        if (LocalDensity.current.fontScale > 1.3f) {
+            silence(Modifier.fillMaxWidth())
+            if (canWrite) write(Modifier.fillMaxWidth())
+        } else {
+            Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min), Arrangement.spacedBy(12.dp)) {
+                silence(Modifier.weight(1f).fillMaxHeight())
+                if (canWrite) write(Modifier.weight(1f).fillMaxHeight())
+            }
         }
         Spacer(Modifier.size(12.dp))
-        Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(24.dp)) {
-            BigButton(R.string.decline, R.drawable.ic_hangup, Red) { calls.end(main.id) }
-            BigButton(R.string.answer, R.drawable.ic_call, Green) { calls.answer(main.id) }
-        }
+    }) {
+        BigButton(R.string.decline, R.drawable.ic_hangup, Red) { calls.end(main.id) }
+        BigButton(R.string.answer, R.drawable.ic_call, Green) { calls.answer(main.id) }
     }
 }
 
 @Composable
 private fun RowScope.BigButton(text: Int, icon: Int, color: Color, onClick: () -> Unit) {
     Column(
-        Modifier.weight(1f).background(color).clickable(role = Role.Button, onClick = onClick).heightIn(min = 88.dp).padding(12.dp),
+        Modifier.weight(1f).background(color).clickable(role = Role.Button, onClick = onClick).heightIn(min = 88.dp).padding(horizontal = 4.dp, vertical = 12.dp),
         Arrangement.spacedBy(8.dp, Alignment.CenterVertically), Alignment.CenterHorizontally,
     ) {
         Icon(painterResource(icon), null, Modifier.size(28.dp), Color.White)
-        Caps(stringResource(text), color = Color.White)
+        UpTo(1.5f) { Caps(stringResource(text), color = Color.White) }
     }
 }
 
@@ -265,8 +292,8 @@ private fun ChooseSim(app: PhoneApp, main: Info) {
             )
         }
         if (main.number.isNotEmpty()) CheckRow(stringResource(R.string.always_sim), always) { always = it }
-    }) {
-        Row(Modifier.fillMaxWidth()) { BigButton(R.string.hang_up, R.drawable.ic_hangup, Red) { app.calls.end(main.id) } }
+    }, {}) {
+        BigButton(R.string.hang_up, R.drawable.ic_hangup, Red) { app.calls.end(main.id) }
     }
 }
 
@@ -296,7 +323,7 @@ private fun Talking(app: PhoneApp, main: Info, others: List<Info>, isLocked: () 
         Who(app, main, if (isActive) lengthSince(main.since) else stringResource(wordOf(main)))
         if (typed.isNotEmpty() && hasKeys) Text(typed, color = MaterialTheme.colorScheme.onSurface, textAlign = TextAlign.Center, style = MaterialTheme.typography.headlineSmall)
         Others(app, others)
-    }) {
+    }, {
         if (hasKeys) {
             // Android plays the tone itself
             PadKeys(hasSound = false) { key ->
@@ -345,7 +372,8 @@ private fun Talking(app: PhoneApp, main: Info, others: List<Info>, isLocked: () 
             // "Join" has its place then
             if (others.isNotEmpty() && members.isNotEmpty()) LineButton(stringResource(R.string.people), { showsPeople = true }, Modifier.fillMaxWidth())
         }
-        Row(Modifier.fillMaxWidth()) { BigButton(R.string.hang_up, R.drawable.ic_hangup, Red) { calls.end(main.id) } }
+    }) {
+        BigButton(R.string.hang_up, R.drawable.ic_hangup, Red) { calls.end(main.id) }
     }
 }
 
@@ -368,7 +396,7 @@ private fun RowScope.Field(text: Int, icon: Int, isOn: Boolean? = null, enabled:
         Arrangement.spacedBy(8.dp, Alignment.CenterVertically), Alignment.CenterHorizontally,
     ) {
         Icon(painterResource(icon), null, Modifier.size(22.dp), front)
-        Caps(stringResource(text), style = MaterialTheme.typography.labelSmall, color = front)
+        UpTo(1.3f) { Caps(stringResource(text), style = MaterialTheme.typography.labelSmall.copy(textAlign = TextAlign.Center), color = front) }
     }
 }
 
@@ -470,7 +498,7 @@ private fun AfterPage(app: PhoneApp, info: Info, isLocked: () -> Boolean, leave:
     CallColumn({
         val problem = info.problem?.ifBlank { stringResource(R.string.call_not_made) }
         Who(app, info, said ?: problem ?: stringResource(R.string.call_ended))
-    }) {
+    }, {
         if (isStranger && said == null) {
             Text(stringResource(R.string.not_in_contacts), Modifier.fillMaxWidth(), MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center, style = MaterialTheme.typography.bodyMedium)
             LineButton(stringResource(R.string.call_again), { app.dialing.call(info.number, info.sim) }, Modifier.fillMaxWidth())
@@ -482,5 +510,5 @@ private fun AfterPage(app: PhoneApp, info: Info, isLocked: () -> Boolean, leave:
                 scope.launch { said = if (io { block(app, info.number, true) } == true) blocked else blockFailed }
             }, Modifier.fillMaxWidth(), danger = true)
         }
-    }
+    })
 }

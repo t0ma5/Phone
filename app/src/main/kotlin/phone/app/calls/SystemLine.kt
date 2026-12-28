@@ -144,5 +144,5 @@ private fun problemOf(cause: DisconnectCause?): String? = when (cause?.code) {
     null, DisconnectCause.LOCAL, DisconnectCause.REMOTE, DisconnectCause.CANCELED, DisconnectCause.MISSED, DisconnectCause.REJECTED,
     DisconnectCause.ANSWERED_ELSEWHERE, DisconnectCause.CALL_PULLED,
     -> null
-    else -> listOf(cause?.description, cause?.label).firstOrNull { !it.isNullOrBlank() }?.toString().orEmpty()
+    else -> listOf(cause.description, cause.label).firstOrNull { !it.isNullOrBlank() }?.toString().orEmpty()
 }

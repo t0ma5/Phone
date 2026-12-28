@@ -70,15 +70,14 @@ class FakeHistory : ContentProvider() {
     override fun getType(uri: Uri): String? = null
 }
 
-// Anna with two numbers and a star, and José
-class FakeContacts : ContentProvider() {
-    private class One(val id: Long, val key: String, val name: String, val number: String, val type: Int, val star: Int)
+// type: 1 home, 2 mobile, 3 work
+class FakeContact(val id: Long, val key: String, val name: String, val number: String, val type: Int, val star: Int)
 
-    private val all = listOf(
-        One(1, "anna", "Anna Maria", ANNA, 2, 1),
-        One(1, "anna", "Anna Maria", ANNA_WORK, 3, 1),
-        One(2, "jose", "José", JOSE, 2, 0),
-    )
+class FakeContacts : ContentProvider() {
+    companion object {
+        var all: List<FakeContact> = emptyList()
+    }
+
     private val matcher = UriMatcher(UriMatcher.NO_MATCH).apply {
         addURI(ContactsContract.AUTHORITY, "phone_lookup/*", 1)
         addURI(ContactsContract.AUTHORITY, "data/phones", 2)
@@ -120,7 +119,13 @@ class FakeContacts : ContentProvider() {
 }
 
 // A phone in Finland, with this app as its phone app
-fun installPhone(isPhoneApp: Boolean = true): PhoneApp {
+fun installPhone(isPhoneApp: Boolean = true, country: String = "fi"): PhoneApp {
+    // Anna with two numbers and a star, and José
+    FakeContacts.all = listOf(
+        FakeContact(1, "anna", "Anna Maria", ANNA, 2, 1),
+        FakeContact(1, "anna", "Anna Maria", ANNA_WORK, 3, 1),
+        FakeContact(2, "jose", "José", JOSE, 2, 0),
+    )
     // The log of the app belongs into the report of a failed test
     ShadowLog.stream = System.out
     FakeHistory.db = SQLiteDatabase.create(null).apply {
@@ -132,7 +137,7 @@ fun installPhone(isPhoneApp: Boolean = true): PhoneApp {
     Robolectric.buildContentProvider(FakeHistory::class.java).create("call_log")
     Robolectric.buildContentProvider(FakeContacts::class.java).create(ContactsContract.AUTHORITY)
     val app = ApplicationProvider.getApplicationContext<PhoneApp>()
-    shadowOf(app.getSystemService(TelephonyManager::class.java)).setSimCountryIso("fi")
+    shadowOf(app.getSystemService(TelephonyManager::class.java)).setSimCountryIso(country)
     shadowOf(app).grantPermissions(READ_CALL_LOG, WRITE_CALL_LOG, READ_CONTACTS, READ_PHONE_STATE, CALL_PHONE, POST_NOTIFICATIONS)
     shadowOf(app.getSystemService(RoleManager::class.java)).apply {
         addAvailableRole(RoleManager.ROLE_DIALER)
