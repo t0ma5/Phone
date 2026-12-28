@@ -1,0 +1,378 @@
+# Simulated calls in an emulator: python3 calls.py phone.apk folder-for-pictures
+# The people and numbers are made up. Each test goes on after a failed one.
+import os
+import re
+import subprocess
+import sys
+import time
+import xml.etree.ElementTree as ET
+
+APK, OUT = sys.argv[1], sys.argv[2]
+APP = "phone.app"
+ANNA, STRANGER, OTHER, SPAM = "6505550101", "6505550202", "6505550303", "6505550404"
+PIN = "1234"
+IDLE, RINGING, TALKING = "0", "1", "2"
+
+os.makedirs(OUT, exist_ok=True)
+results = []
+pictures = 0
+
+
+class Failed(Exception):
+    pass
+
+
+def adb(*words, check=False, seconds=60):
+    try:
+        done = subprocess.run(["adb", *words], capture_output=True, text=True, errors="replace", timeout=seconds)
+    except subprocess.TimeoutExpired:
+        if check:
+            raise Failed(f"no answer to {words}")
+        return ""
+    if check and done.returncode != 0:
+        raise Failed(f"{words}: {done.stdout} {done.stderr}")
+    return done.stdout
+
+
+def shell(line, **more):
+    return adb("shell", line, **more)
+
+
+def gsm(line):
+    adb("emu", "gsm", *line.split())
+
+
+def picture(name):
+    global pictures
+    pictures += 1
+    with open(f"{OUT}/{pictures:02d}-{name}.png", "wb") as file:
+        try:
+            subprocess.run(["adb", "exec-out", "screencap", "-p"], stdout=file, timeout=30)
+        except subprocess.TimeoutExpired:
+            print("no picture of", name)
+
+
+# All windows: also the notification at the top and the lock screen
+def nodes():
+    shell("rm -f /sdcard/window.xml")
+    shell("uiautomator dump --windows /sdcard/window.xml")
+    text = shell("cat /sdcard/window.xml")
+    try:
+        return list(ET.fromstring(text[text.index("<"):]).iter("node"))
+    except (ValueError, ET.ParseError):
+        return []
+
+
+def words(node):
+    return [node.get(name, "").strip().lower() for name in ("text", "content-desc")]
+
+
+def find(text, part=False):
+    wanted = text.lower()
+    for node in nodes():
+        for has in words(node):
+            if has and (has == wanted or has.split(", ")[0] == wanted or (part and wanted in has)):
+                return node
+    return None
+
+
+def see(text, seconds=20, part=False):
+    end = time.time() + seconds
+    while True:
+        node = find(text, part)
+        if node is not None:
+            return node
+        if time.time() > end:
+            seen = sorted({has for node in nodes() for has in words(node) if has})
+            raise Failed(f'"{text}" is not there. There is: {seen}')
+
+
+def tap(text, seconds=20, part=False):
+    left, top, right, bottom = map(int, re.findall("[0-9]+", see(text, seconds, part).get("bounds")))
+    shell(f"input tap {(left + right) // 2} {(top + bottom) // 2}")
+
+
+def state():
+    found = re.search("mCallState=([0-9])", shell("dumpsys telephony.registry"))
+    return found.group(1) if found else "?"
+
+
+def wait_state(wanted, seconds=20):
+    end = time.time() + seconds
+    while (now := state()) != wanted:
+        if time.time() > end:
+            raise Failed(f"the state of the phone is {now}, not {wanted}")
+        time.sleep(0.5)
+
+
+def home():
+    shell("cmd statusbar collapse")
+    shell("input keyevent KEYCODE_HOME")
+    time.sleep(1)
+
+
+def end_all():
+    for number in (ANNA, STRANGER, OTHER, SPAM):
+        gsm(f"cancel {number}")
+    try:
+        wait_state(IDLE, 10)
+    except Failed:
+        shell("input keyevent KEYCODE_ENDCALL")
+    time.sleep(2)
+
+
+def ring(number):
+    gsm(f"call {number}")
+    wait_state(RINGING)
+
+
+def test(name):
+    def run(body):
+        print("::group::" + name, flush=True)
+        adb("logcat", "-c")
+        problem = ""
+        try:
+            body()
+        except Failed as e:
+            problem = str(e)
+            picture("failed-" + body.__name__)
+        crash = adb("logcat", "-d", "-b", "crash")
+        if APP in crash:
+            problem += " CRASH: " + crash[-3000:]
+        errors = [line for line in adb("logcat", "-d", "-s", "Phone:W").splitlines() if " Phone" in line]
+        if errors:
+            print("\n".join(errors[-30:]))
+        results.append((name, problem))
+        print("FAILED " + problem if problem else "OK")
+        print("::endgroup::", flush=True)
+        end_all()
+        home()
+    return run
+
+
+adb("install", "-g", APK, check=True, seconds=180)
+shell("settings put system screen_off_timeout 1800000")
+shell("svc power stayon true")
+shell(f"cmd role add-role-holder android.app.role.DIALER {APP}", check=True)
+print("Phone app:", shell("cmd role get-role-holders android.app.role.DIALER"))
+# A contact
+shell("content insert --uri content://com.android.contacts/raw_contacts --bind account_type:n: --bind account_name:n:")
+row = re.search("_id=([0-9]+)", shell("content query --uri content://com.android.contacts/raw_contacts --projection _id"))
+if row:
+    data = f"content insert --uri content://com.android.contacts/data --bind raw_contact_id:i:{row.group(1)}"
+    shell(f"{data} --bind mimetype:s:vnd.android.cursor.item/name --bind data1:s:Anna")
+    shell(f"{data} --bind mimetype:s:vnd.android.cursor.item/phone_v2 --bind data1:s:{ANNA} --bind data2:i:2")
+home()
+
+
+@test("The app opens")
+def opens():
+    shell(f"am start -W -n {APP}/.MainActivity")
+    see("Dial pad")
+    picture("opens")
+
+
+@test("A call while the phone is in use: decline in the notification")
+def decline():
+    ring(ANNA)
+    see("Answer")
+    see("Anna", part=True)
+    picture("notification")
+    tap("Decline")
+    wait_state(IDLE)
+
+
+@test("Answer in the notification, mute, hang up on the page")
+def answer():
+    ring(ANNA)
+    tap("Answer")
+    wait_state(TALKING)
+    see("Hang up")
+    see("Keypad")
+    picture("talking")
+    tap("Mute")
+    time.sleep(1)
+    picture("muted")
+    tap("Hang up")
+    wait_state(IDLE)
+
+
+@test("Mute and speaker in the notification")
+def buttons():
+    ring(ANNA)
+    tap("Answer")
+    wait_state(TALKING)
+    see("Keypad")
+    home()
+    shell("cmd statusbar expand-notifications")
+    see("Hang up")
+    picture("shade")
+    tap("Mute")
+    see("Unmute")
+    see("Speaker")
+    picture("shade-muted")
+    tap("Hang up")
+    wait_state(IDLE)
+
+
+@test("The other side hangs up")
+def other_side():
+    ring(ANNA)
+    tap("Answer")
+    wait_state(TALKING)
+    see("Keypad")
+    gsm(f"cancel {ANNA}")
+    wait_state(IDLE)
+    time.sleep(4)
+    if find("Hang up") is not None:
+        raise Failed("the page of the call is still there")
+
+
+@test("A call while the phone is locked and dark")
+def locked():
+    shell(f"locksettings set-pin {PIN}")
+    try:
+        shell("svc power stayon false")
+        shell("input keyevent KEYCODE_SLEEP")
+        time.sleep(3)
+        ring(ANNA)
+        see("Answer")
+        see("Silence")
+        picture("locked")
+        tap("Answer")
+        wait_state(TALKING)
+        see("Hang up")
+        picture("locked-talking")
+        tap("Hang up")
+        wait_state(IDLE)
+        time.sleep(3)
+        picture("locked-after")
+    finally:
+        end_all()
+        shell("input keyevent KEYCODE_WAKEUP")
+        shell(f"locksettings clear --old {PIN}")
+        shell("wm dismiss-keyguard")
+        shell("svc power stayon true")
+
+
+@test("A second call comes up again, hold and swap")
+def second():
+    ring(ANNA)
+    tap("Answer")
+    wait_state(TALKING)
+    see("Keypad")
+    home()
+    gsm(f"call {OTHER}")
+    see("Answer")
+    picture("second-call")
+    tap("Answer")
+    see("Swap", 30)
+    picture("two-calls")
+    tap("Swap")
+    time.sleep(3)
+    picture("swapped")
+    tap("Hang up")
+    time.sleep(3)
+    picture("one-left")
+    if state() != TALKING:
+        raise Failed("both calls are gone")
+
+
+@test("Calling from the dial pad")
+def outgoing():
+    shell(f"am start -W -a android.intent.action.DIAL -d tel:{OTHER} {APP}")
+    tap("Call")
+    wait_state(TALKING)
+    see("Hang up")
+    picture("calling")
+    gsm(f"accept {OTHER}")
+    time.sleep(4)
+    picture("they-answered")
+    tap("Hang up")
+    wait_state(IDLE)
+
+
+@test("A missed call")
+def missed():
+    ring(STRANGER)
+    see("Answer")
+    gsm(f"cancel {STRANGER}")
+    wait_state(IDLE)
+    shell("cmd statusbar expand-notifications")
+    see("Missed call", part=True)
+    picture("missed")
+    see("Call back")
+
+
+@test("Reminder of a missed call, also after a restart")
+def reminder():
+    shell("cmd statusbar expand-notifications")
+    tap("Remind me")
+    tap("In 1 hour")
+    time.sleep(2)
+    picture("reminder-set")
+    adb("reboot")
+    time.sleep(20)
+    adb("wait-for-device", seconds=300)
+    end = time.time() + 300
+    while shell("getprop sys.boot_completed").strip() != "1":
+        if time.time() > end:
+            raise Failed("the emulator did not start again")
+        time.sleep(3)
+    time.sleep(40)
+    shell("wm dismiss-keyguard")
+    shell("svc power stayon true")
+    adb("root")
+    time.sleep(3)
+    adb("wait-for-device")
+    shell("settings put global auto_time 0")
+    now = int(shell("date +%s"))
+    shell(f"cmd alarm set-time {(now + 3700) * 1000}")
+    time.sleep(5)
+    shell("cmd statusbar expand-notifications")
+    see("You wanted to call back", 60, part=True)
+    picture("reminder")
+
+
+@test("Unknown callers are silent, a second try rings")
+def unknown():
+    shell(f"am start -W -n {APP}/.MainActivity")
+    tap("Menu")
+    tap("Settings")
+    see("Ask before calling", part=True)
+    for _ in range(6):
+        if find("Silence unknown callers", part=True) is not None:
+            break
+        shell("input swipe 500 1500 500 900 500")
+        time.sleep(1)
+    tap("Silence unknown callers", part=True)
+    time.sleep(1)
+    picture("settings")
+    home()
+    ring(SPAM)
+    time.sleep(3)
+    shell("cmd statusbar expand-notifications")
+    see("Incoming call, silent", part=True)
+    picture("silent")
+    gsm(f"cancel {SPAM}")
+    wait_state(IDLE)
+    home()
+    time.sleep(3)
+    ring(SPAM)
+    see("Answer")
+    if find("Incoming call, silent", part=True) is not None:
+        raise Failed("the second try is silent too")
+    picture("second-try")
+
+
+with open(f"{OUT}/log.txt", "w", encoding="utf-8") as file:
+    file.write(adb("logcat", "-d"))
+bad = [name for name, problem in results if problem]
+lines = ["| Test | Result |", "|---|---|"]
+for name, problem in results:
+    lines.append(f"| {name} | {'**failed**: ' + problem[:600].replace('|', ' ').replace(chr(10), ' ') if problem else 'passed'} |")
+    print("FAILED" if problem else "passed", "-", name, "-", problem[:1500])
+if "GITHUB_STEP_SUMMARY" in os.environ:
+    with open(os.environ["GITHUB_STEP_SUMMARY"], "a", encoding="utf-8") as file:
+        file.write("\n".join(lines) + "\n")
+sys.exit(1 if bad else 0)
