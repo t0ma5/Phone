@@ -2,7 +2,7 @@
 
 Minimalist phone app with privacy in mind, for Android 11+ on phones with arm64. No internet permission, no Google Play services, no ads, no tracking.
 
-**[Download the test version](https://github.com/t0ma5/Phone/releases)**, about 2 MB. Open the APK on the phone to install it. It starts on a real phone, but nobody has made a call with it yet. Keep your old phone app, so you can change back at any time.
+**[Download the test version](https://github.com/t0ma5/Phone/releases)**, about 3 MB. Open the APK on the phone to install it. It starts on a real phone, but nobody has made a call with it yet. Keep your old phone app, so you can change back at any time.
 
 ![Three phones: an incoming call with a red button "Decline" and a green button "Answer", the page during a call, and the list of all calls](docs/pictures/calls.png)
 
