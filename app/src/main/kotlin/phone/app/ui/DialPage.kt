@@ -132,7 +132,7 @@ fun DialPage(app: PhoneApp, access: Access, messages: Messages, caller: Caller, 
         val isLow = LocalConfiguration.current.screenHeightDp < 560
         if (!isLow || !areKeysShown) LazyColumn(Modifier.weight(1f).page(), list) {
             items(matches, { "${it.name}\n${it.number}" }) { match ->
-                CallRow(match.name, match.note, { caller.call(match.number, before = match.before) }, { open(Place.Number(match.number)) })
+                CallRow(match.name, match.note, { caller.tap(match.name, match.number, match.before) }, { open(Place.Number(match.number)) })
             }
         }
         Column((if (isLow && areKeysShown) Modifier.weight(1f) else Modifier).page().navigationBarsPadding()) {

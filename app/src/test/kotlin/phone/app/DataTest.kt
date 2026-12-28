@@ -1,14 +1,18 @@
 package phone.app
 
+import android.app.AlarmManager
+import android.app.NotificationManager
 import android.content.Intent
 import android.net.Uri
 import android.os.Looper
 import android.provider.CallLog.Calls
 import java.io.StringReader
 import java.io.StringWriter
+import java.time.LocalDate
 import java.time.ZoneOffset
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
@@ -18,13 +22,16 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
+import phone.app.calls.ReminderReceiver
 import phone.app.data.Entry
 import phone.app.data.Kind
+import phone.app.data.Soon
 import phone.app.data.group
 import phone.app.data.isCommand
 import phone.app.data.keysOf
 import phone.app.data.matches
 import phone.app.data.readCalls
+import phone.app.data.reminderTimes
 import phone.app.data.secretOf
 import phone.app.data.writeCalls
 import phone.app.ui.length
@@ -117,6 +124,73 @@ class DataTest {
         assertEquals("sim 2", app.settings.simFor("My company"))
         app.settings.setSimFor(ANNA, null)
         assertNull(app.settings.simFor(ANNA))
+    }
+
+    @Test
+    fun `numbers that begin the same`() {
+        val numbers = app.numbers
+        // With and without the country code of the SIM card
+        assertEquals("+35850", numbers.seriesOf("050")?.start)
+        assertEquals("+44203", numbers.seriesOf("+44 20 3")?.start)
+        assertEquals("+44203", numbers.seriesOf("0044 203")?.start)
+        assertNull(numbers.seriesOf("+4"))
+        assertNull(numbers.seriesOf("Anna"))
+        val series = listOf(numbers.seriesOf("050 444")!!)
+        assertTrue(numbers.isIn(series, STRANGER))
+        assertTrue(numbers.isIn(series, "0504449999"))
+        // One that doesn't exist
+        assertTrue(numbers.isIn(series, "050444"))
+        assertFalse(numbers.isIn(series, ANNA))
+        app.settings.addSeries(series.single())
+        assertEquals(series, app.settings.series)
+        app.settings.removeSeries(series.single())
+        assertTrue(app.settings.series.isEmpty())
+    }
+
+    @Test
+    fun `when to be reminded`() {
+        val day = LocalDate.of(2027, 1, 15)
+        fun times(hour: Int, minute: Int) = reminderTimes(day.atTime(hour, minute)).map { it.first to it.second }
+        assertEquals(listOf(Soon.HOUR to day.atTime(11, 5), Soon.EVENING to day.atTime(19, 0)), times(10, 5))
+        assertEquals(listOf(Soon.HOUR to day.atTime(19, 30), Soon.MORNING to day.plusDays(1).atTime(9, 0)), times(18, 30))
+    }
+
+    @Test
+    fun `a reminder comes once, one for each number, and not after a talk`() {
+        val now = System.currentTimeMillis()
+        val reminders = app.reminders
+        reminders.set(ANNA, now + 5000)
+        reminders.set("040 111 1111", now + 1000)
+        reminders.set(JOSE, now + 9000)
+        assertEquals(listOf("040 111 1111", JOSE), reminders.all.map { it.number })
+        assertNotNull(shadowOf(app.getSystemService(AlarmManager::class.java)).peekNextScheduledAlarm())
+        assertTrue(reminders.takeDue(now).isEmpty())
+        val due = reminders.takeDue(now + 2000).single()
+        assertEquals(listOf(JOSE), reminders.all.map { it.number })
+        assertFalse(reminders.isDone(due))
+        // Nobody answered
+        FakeHistory.add(ANNA, Calls.OUTGOING_TYPE, now + 1500, 0)
+        assertFalse(reminders.isDone(due))
+        FakeHistory.add(ANNA, Calls.OUTGOING_TYPE, now + 1600, 30)
+        assertTrue(reminders.isDone(due))
+        reminders.remove(JOSE)
+        assertNull(shadowOf(app.getSystemService(AlarmManager::class.java)).peekNextScheduledAlarm())
+    }
+
+    @Test
+    fun `the notification of a reminder`() {
+        app.reminders.set(ANNA, System.currentTimeMillis() - 1)
+        ReminderReceiver().onReceive(app, Intent())
+        val manager = shadowOf(app.getSystemService(NotificationManager::class.java))
+        val end = System.currentTimeMillis() + 20_000
+        while (manager.allNotifications.isEmpty() && System.currentTimeMillis() < end) {
+            Thread.sleep(20)
+            shadowOf(Looper.getMainLooper()).idle()
+        }
+        val notification = manager.allNotifications.single()
+        assertEquals("Anna Maria", notification.extras.getString("android.title"))
+        assertEquals(listOf("Call back", "In 1 hour"), notification.actions.map { it.title.toString() })
+        assertTrue(app.reminders.all.isEmpty())
     }
 
     @Test

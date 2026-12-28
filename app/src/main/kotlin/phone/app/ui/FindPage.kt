@@ -55,7 +55,7 @@ fun FindPage(app: PhoneApp, caller: Caller, open: (Place) -> Unit, back: () -> U
             } else {
                 LazyColumn(Modifier.page(), contentPadding = WindowInsets.navigationBars.union(WindowInsets.ime).asPaddingValues()) {
                     items(matches, { "${it.name}\n${it.number}" }) { match ->
-                        CallRow(match.name, match.note, { caller.call(match.number, before = match.before) }, { open(Place.Number(match.number)) })
+                        CallRow(match.name, match.note, { caller.tap(match.name, match.number, match.before) }, { open(Place.Number(match.number)) })
                     }
                 }
             }

@@ -184,8 +184,9 @@ private fun CallList(
                     // Before the end is reached
                     if (index >= groups.size - 20) LaunchedEffect(app.history.entries?.size) { app.history.more() }
                     val entry = group.first
+                    val name = nameOf(app, entry.number)
                     CallRow(
-                        name = nameOf(app, entry.number) + if (group.entries.size > 1) " (${group.entries.size})" else "",
+                        name = name + if (group.entries.size > 1) " (${group.entries.size})" else "",
                         note = noteOf(app, entry),
                         isBright = entry.kind == Kind.MISSED,
                         time = shortTime(entry.date, today, stringResource(R.string.yesterday)),
@@ -195,7 +196,7 @@ private fun CallList(
                                 selected != null -> onSelect(entry.id, false)
                                 // Nobody can call back a hidden number
                                 entry.number.isEmpty() -> open(Place.Number(""))
-                                else -> caller.call(entry.number, before = entry.sim)
+                                else -> caller.tap(name, entry.number, entry.sim)
                             }
                         },
                         onHold = { onSelect(entry.id, true) },
@@ -299,7 +300,7 @@ private fun Favorites(app: PhoneApp, access: Access, caller: Caller, open: (Plac
                 CallRow(
                     name = numbers.first().name,
                     note = if (usual == null) numbers.joinToString(" · ") { it.kind } else noteOf(app, usual),
-                    onClick = { if (usual != null) caller.call(usual.number) else asked = numbers },
+                    onClick = { if (usual != null) caller.tap(usual.name, usual.number) else asked = numbers },
                     onDetails = { open(Place.Number((usual ?: numbers.first()).number)) },
                 )
             }

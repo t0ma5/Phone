@@ -18,9 +18,11 @@ import phone.app.ui.AppTheme
 
 // What the app was opened with. A new one each time, so the same number can come twice.
 // number: for the dial pad, null = the list of calls. Never called without a press.
-class Start(val number: String?)
+// isReminder: asks when to be reminded of that number
+class Start(val number: String?, val isReminder: Boolean = false)
 
 fun readStart(intent: Intent): Start? = when {
+    intent.action == MainActivity.REMIND -> Start(digits(intent.data?.schemeSpecificPart.orEmpty()).take(100), isReminder = true)
     intent.data?.scheme.equals("tel", ignoreCase = true) -> Start(digits(PhoneNumberUtils.convertKeypadLettersToDigits(intent.data?.schemeSpecificPart.orEmpty())).take(100))
     intent.action == Intent.ACTION_DIAL -> Start("")
     intent.action == Intent.ACTION_VIEW -> Start(null)
@@ -54,6 +56,10 @@ class MainActivity : ComponentActivity() {
         // Opened from the list of recent apps: that was then
         if (intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY != 0) return
         readStart(intent)?.let { start = it }
+    }
+
+    companion object {
+        const val REMIND = "remind"
     }
 
     private fun setBars(light: Boolean) {

@@ -18,11 +18,19 @@ class Settings(context: Context) {
     // The page of a call instead of a notification, also while the phone is in use
     var fillsScreen by Saved(store, "fillsScreen", false)
     var beginsWithSpeaker by Saved(store, "beginsWithSpeaker", false)
+    var asksFirst by Saved(store, "asksFirst", false)
     var keySounds by Saved(store, "keySounds", true)
 
     // These callers don't ring, see Screening
     var silencesHidden by Saved(store, "silencesHidden", false)
     var silencesUnknown by Saved(store, "silencesUnknown", false)
+
+    // See Reminders
+    var reminders by Saved<Set<String>>(store, "reminders", emptySet())
+
+    // "+44203 020 3"
+    private var seriesLines by Saved<Set<String>>(store, "series", emptySet())
+    val series: List<Series> get() = seriesLines.map { Series(it.substringBefore(' '), it.substringAfter(' ')) }
 
     // When an emergency number was called, for Screening
     var lastEmergency by Saved(store, "lastEmergency", 0L)
@@ -43,6 +51,14 @@ class Settings(context: Context) {
 
     fun setSpeed(key: Int, number: String?) {
         speed = speed.with("$key", number)
+    }
+
+    fun addSeries(one: Series) {
+        seriesLines = seriesLines.with(one.start, one.typed)
+    }
+
+    fun removeSeries(one: Series) {
+        seriesLines = seriesLines.with(one.start, null)
     }
 
     // number: as Numbers.key makes it

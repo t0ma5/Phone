@@ -15,6 +15,7 @@ import phone.app.data.Dialing
 import phone.app.data.History
 import phone.app.data.HistoryFile
 import phone.app.data.Numbers
+import phone.app.data.Reminders
 import phone.app.data.Settings
 import phone.app.data.Sims
 
@@ -29,6 +30,7 @@ class PhoneApp : Application() {
     val numbers by lazy { Numbers(this) }
     val contacts by lazy { Contacts(this, scope, numbers) }
     val history by lazy { History(this, scope, numbers) }
+    val reminders by lazy { Reminders(this, settings, numbers, history) }
     val historyFile by lazy { HistoryFile(this, scope, history) }
     val sims by lazy { Sims(this) }
     val dialing by lazy { Dialing(this, settings, numbers, sims) }

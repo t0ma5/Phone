@@ -35,6 +35,10 @@ class Numbers(context: Context) {
 
     fun pretty(number: String): String = pretty.getOrPut(number) { PhoneNumberUtils.formatNumber(number, region) ?: number }
 
+    fun seriesOf(typed: String): Series? = seriesOf(typed) { PhoneNumberUtils.formatNumberToE164(it, region) }
+
+    fun isIn(series: List<Series>, number: String) = isInSeries(series, number, key(number))
+
     // With the spaces it will have, while it is still being typed
     fun prettySoFar(number: String): String = try {
         val text = SpannableStringBuilder(number)

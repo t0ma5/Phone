@@ -20,6 +20,8 @@
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_PHONE_CALL" />
     <!-- Android wants this one or the role of the phone app for the line above. The app makes no calls of its own with it. -->
     <uses-permission android:name="android.permission.MANAGE_OWN_CALLS" />
+    <!-- Android forgets reminders when the phone is turned off, so they are set again after that -->
+    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
     <!-- Turns the screen off at the ear -->
     <uses-permission android:name="android.permission.WAKE_LOCK" />
 
@@ -111,6 +113,15 @@
             android:permission="android.permission.MODIFY_PHONE_STATE">
             <intent-filter>
                 <action android:name="android.telecom.action.SHOW_MISSED_CALLS_NOTIFICATION" />
+            </intent-filter>
+        </receiver>
+
+        <!-- "Remind me". Only Android and this app can reach it. -->
+        <receiver
+            android:name=".calls.ReminderReceiver"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="android.intent.action.BOOT_COMPLETED" />
             </intent-filter>
         </receiver>
 

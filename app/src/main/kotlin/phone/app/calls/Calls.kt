@@ -27,6 +27,8 @@ data class Way(val kind: WayKind, val key: String, val name: String = "")
 
 data class Sound(val isMuted: Boolean = false, val now: Way? = null, val ways: List<Way> = emptyList())
 
+private val awayFromSpeaker = listOf(WayKind.HEADSET, WayKind.BLUETOOTH, WayKind.EAR)
+
 // What Android can do with the sound. There only while there is a call.
 interface Mixer {
     fun mute(on: Boolean)
@@ -117,6 +119,13 @@ class Calls {
         // Chosen by hand: that counts
         wantsSpeaker = false
         mixer?.send(to)
+    }
+
+    // For the notification, where there is no room for a list. Away from the speaker means to what is connected, or to the ear.
+    fun turnSpeaker() {
+        val next = if (sound.now?.kind == WayKind.SPEAKER) awayFromSpeaker.firstNotNullOfOrNull { kind -> sound.ways.firstOrNull { it.kind == kind } }
+        else sound.ways.firstOrNull { it.kind == WayKind.SPEAKER }
+        next?.let(::send)
     }
 
     fun answer(id: Int) = act(id) { if (it.info.phase == Phase.RINGING) it.answer() }

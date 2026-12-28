@@ -52,6 +52,7 @@ import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalAccessibilityManager
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.painterResource
@@ -218,6 +219,14 @@ private fun UpTo(scale: Float, content: @Composable () -> Unit) {
 private fun Ringing(app: PhoneApp, main: Info, others: List<Info>) {
     val calls = app.calls
     var isWriting by remember(main.id) { mutableStateOf(false) }
+    var isReminding by remember(main.id) { mutableStateOf(false) }
+    if (isReminding) {
+        ReminderBox(app, main.number, { isReminding = false }) { at ->
+            isReminding = false
+            app.reminders.set(main.number, at)
+            calls.end(main.id)
+        }
+    }
     if (isWriting) {
         ActionBox(stringResource(R.string.send_message), nameOf(app, main), { isWriting = false }, listOf(Action(stringResource(R.string.cancel)) { isWriting = false })) {
             Column {
@@ -244,14 +253,15 @@ private fun Ringing(app: PhoneApp, main: Info, others: List<Info>) {
         }
         val write: @Composable (Modifier) -> Unit = { modifier -> LineButton(stringResource(R.string.send_message), { isWriting = true }, modifier) }
         val canWrite = main.canDeclineWithText && main.number.isNotEmpty()
-        // Below each other with large text
-        if (LocalDensity.current.fontScale > 1.3f) {
-            silence(Modifier.fillMaxWidth())
-            if (canWrite) write(Modifier.fillMaxWidth())
-        } else {
+        // Declines too. Without notifications nobody would be reminded.
+        val remind: @Composable (Modifier) -> Unit = { modifier -> LineButton(stringResource(R.string.remind_me), { isReminding = true }, modifier) }
+        val canRemind = main.number.isNotEmpty() && app.notifications.canShow
+        val buttons = listOfNotNull(silence, if (canRemind) remind else null, if (canWrite) write else null)
+        // Below each other with large text, all in one row with the phone held sideways
+        val inRow = if (LocalDensity.current.fontScale > 1.3f) 1 else if (LocalConfiguration.current.screenWidthDp >= 600) 3 else 2
+        for (some in buttons.chunked(inRow)) {
             Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min), Arrangement.spacedBy(12.dp)) {
-                silence(Modifier.weight(1f).fillMaxHeight())
-                if (canWrite) write(Modifier.weight(1f).fillMaxHeight())
+                for (one in some) one(Modifier.weight(1f).fillMaxHeight())
             }
         }
         Spacer(Modifier.size(12.dp))

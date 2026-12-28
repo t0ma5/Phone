@@ -187,6 +187,32 @@ class CallsTest {
     }
 
     @Test
+    fun `a series of numbers is silent, also when it tries again, but contacts ring`() {
+        fun comes(isContact: Boolean?, wasCalled: Boolean? = false, emergency: Long = 0): Boolean =
+            rings(Caller(false, isContact, wasCalled, NOW - MINUTE, isInSeries = true), silencesHidden = false, silencesUnknown = false, lastEmergency = emergency, now = NOW)
+        assertFalse(comes(isContact = false))
+        assertTrue(comes(isContact = true))
+        assertTrue(comes(isContact = null))
+        assertTrue(comes(isContact = false, wasCalled = true))
+        assertTrue(comes(isContact = false, emergency = NOW - MINUTE))
+    }
+
+    @Test
+    fun `the speaker button of the notification goes there and back`() {
+        val calls = Calls()
+        val mixer = FakeMixer()
+        calls.mixer = mixer
+        val car = Way(WayKind.BLUETOOTH, "2")
+        calls.heard(Sound(false, ear, listOf(ear, speaker)))
+        calls.turnSpeaker()
+        calls.heard(Sound(false, speaker, listOf(ear, speaker)))
+        calls.turnSpeaker()
+        calls.heard(Sound(false, speaker, listOf(ear, speaker, car)))
+        calls.turnSpeaker()
+        assertEquals(listOf(speaker, ear, car), mixer.sent)
+    }
+
+    @Test
     fun `it rings when in doubt, for people who were called, and after an emergency call`() {
         fun comes(caller: Caller, emergency: Long = 0): Boolean = rings(caller, silencesHidden = true, silencesUnknown = true, lastEmergency = emergency, now = NOW)
         assertTrue(comes(Caller(false, isContact = null, wasCalled = false, lastTry = null)))

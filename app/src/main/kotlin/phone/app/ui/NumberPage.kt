@@ -45,7 +45,7 @@ import phone.app.data.isBlocked
 
 // number: empty for the hidden callers
 @Composable
-fun NumberPage(app: PhoneApp, access: Access, messages: Messages, caller: Caller, number: String, back: () -> Unit) {
+fun NumberPage(app: PhoneApp, access: Access, messages: Messages, caller: Caller, number: String, openPage: (Place) -> Unit, back: () -> Unit) {
     val resources = LocalResources.current
     val page = LocalActivity.current ?: app
     var calls by remember { mutableStateOf<List<Entry>?>(null) }
@@ -71,6 +71,8 @@ fun NumberPage(app: PhoneApp, access: Access, messages: Messages, caller: Caller
     val blocked = stringResource(R.string.blocked)
     val unblocked = stringResource(R.string.unblocked)
     val willAsk = stringResource(R.string.will_ask)
+    val reminderRemoved = stringResource(R.string.reminder_removed)
+    val reminder = if (number.isEmpty()) null else app.reminders.find(number)
 
     fun open(intent: Intent) {
         if (!page.open(intent)) messages.show(cantOpen)
@@ -106,6 +108,16 @@ fun NumberPage(app: PhoneApp, access: Access, messages: Messages, caller: Caller
                     app.settings.setNumberFor(contact, null)
                     messages.show(willAsk)
                 } else null,
+                when {
+                    number.isEmpty() -> null
+                    reminder == null -> Choice(R.string.remind_me) { caller.remind(number) }
+                    else -> Choice(R.string.remove_reminder) {
+                        app.reminders.remove(number)
+                        messages.show(reminderRemoved, { app.reminders.set(number, reminder.at) })
+                    }
+                },
+                // The last digits are what differs
+                if (known == null && number.count { it.isDigit() } > 7) Choice(R.string.silence_similar) { openPage(Place.Series(app.numbers.pretty(number).trim().dropLast(4).trim())) } else null,
                 if (number.isEmpty()) null else Choice(if (isBlocked) R.string.unblock else R.string.block) { setBlocked(!isBlocked) },
                 if (shown.isNullOrEmpty()) null else Choice(R.string.delete_calls) {
                     val ids = shown.map { it.id }
@@ -122,6 +134,7 @@ fun NumberPage(app: PhoneApp, access: Access, messages: Messages, caller: Caller
                             SelectionContainer { Text(app.numbers.pretty(number), color = MaterialTheme.colorScheme.onSurface, style = MaterialTheme.typography.headlineSmall) }
                             val kind = known?.kind.orEmpty()
                             if (kind.isNotEmpty()) Text(kind, color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
+                            if (reminder != null) Text(stringResource(R.string.reminder_at, fullTime(reminder.at)), color = MaterialTheme.colorScheme.onSurface, style = MaterialTheme.typography.bodySmall)
                         }
                         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                             LineButton(stringResource(R.string.call), { caller.call(number, before = shown?.firstOrNull()?.sim.orEmpty()) }, strong = true)

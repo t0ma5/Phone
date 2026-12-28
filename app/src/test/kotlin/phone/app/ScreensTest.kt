@@ -10,6 +10,7 @@ import androidx.compose.ui.test.junit4.AndroidComposeTestRule
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.longClick
+import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.onNodeWithContentDescription
@@ -153,6 +154,49 @@ class ScreensTest {
     }
 
     @Test
+    fun `asks before calling, if that is turned on`() {
+        rule.runOnUiThread { app.settings.asksFirst = true }
+        rule.waitForText("José")
+        rule.onNodeWithText("José", substring = true).performClick()
+        rule.waitForText("Call José?")
+        rule.picture("ask-first")
+        rule.onNodeWithText("Cancel").performClick()
+        rule.onNodeWithText("Call José?").assertDoesNotExist()
+    }
+
+    @Test
+    fun `a reminder is set, shown and removed`() {
+        rule.waitForText("José")
+        rule.onAllNodesWithContentDescription("Details")[2].performClick()
+        rule.waitForText("10:00")
+        rule.onNodeWithContentDescription("Menu").performClick()
+        rule.onNodeWithText("Remind me").performClick()
+        rule.waitForText("In 1 hour")
+        rule.picture("remind")
+        rule.onNodeWithText("In 1 hour").performClick()
+        rule.waitForText("Reminder: ")
+        assertEquals(listOf(JOSE), app.reminders.all.map { it.number })
+        rule.picture("number-reminder")
+        rule.onNodeWithContentDescription("Menu").performClick()
+        rule.onNodeWithText("Remove reminder").performClick()
+        rule.waitForText("Reminder removed")
+        assertEquals(0, app.reminders.all.size)
+    }
+
+    @Test
+    fun `similar numbers are silenced from the page of a stranger`() {
+        rule.waitForText("José")
+        rule.onAllNodesWithContentDescription("Details").onFirst().performClick()
+        rule.waitForText("Add to contacts")
+        rule.onNodeWithContentDescription("Menu").performClick()
+        rule.onNodeWithText("Silence similar numbers").performClick()
+        rule.onNodeWithText("Silence them").performClick()
+        rule.waitForText("Tap to let them ring again")
+        assertEquals(listOf("+35850444"), app.settings.series.map { it.start })
+        rule.picture("series")
+    }
+
+    @Test
     fun `the way back to the call`() {
         rule.runOnUiThread { app.calls.add(FakeLine(Info(1, Phase.ACTIVE, ANNA, since = System.currentTimeMillis()), app.calls)) }
         rule.waitForText("Call with Anna Maria")
@@ -235,6 +279,15 @@ class CallScreensTest {
         rule.waitForText("Hide keys")
         rule.onNodeWithText("Hang up").assertIsDisplayed()
         rule.picture("talking-keys-large")
+    }
+
+    @Test
+    fun `a reminder instead of answering`() {
+        rule.onNodeWithText("Remind me").performClick()
+        rule.waitForText("In 1 hour")
+        rule.onNodeWithText("In 1 hour").performClick()
+        assertEquals(listOf("decline"), line.asked)
+        assertEquals(1, (RuntimeEnvironment.getApplication() as PhoneApp).reminders.all.size)
     }
 
     @Test

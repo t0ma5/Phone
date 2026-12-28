@@ -2,6 +2,7 @@
 package phone.app.ui
 
 import android.content.Intent
+import android.content.res.Resources
 import android.telecom.PhoneAccountHandle
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
@@ -24,6 +25,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.listSaver
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
@@ -61,6 +63,9 @@ sealed interface Place {
     data object Replies : Place
 
     data object Licences : Place
+
+    // number: one of them
+    data class Series(val number: String = "") : Place
 }
 
 private val PlaceSaver = listSaver<List<Place>, String>(
@@ -75,6 +80,7 @@ private val PlaceSaver = listSaver<List<Place>, String>(
                 Place.Speed -> "speed"
                 Place.Replies -> "replies"
                 Place.Licences -> "licences"
+                is Place.Series -> "series ${it.number}"
             }
         }
     },
@@ -89,14 +95,36 @@ private val PlaceSaver = listSaver<List<Place>, String>(
                 "speed" -> Place.Speed
                 "replies" -> Place.Replies
                 "licences" -> Place.Licences
+                "series" -> Place.Series(rest)
                 else -> Place.Home
             }
         }
     },
 )
 
+// before: the SIM card of the last call
+class Asked(val name: String, val number: String, val before: String)
+
 // Calls a number and says so if it doesn't work. sim: chosen for this call. before: the SIM card of the last call.
-class Caller(private val app: PhoneApp, private val access: Access, private val messages: Messages, private val failed: String) {
+class Caller(private val app: PhoneApp, private val access: Access, private val messages: Messages, private val resources: Resources) {
+    // Shown by CallerBoxes
+    var asked by mutableStateOf<Asked?>(null)
+    var reminding by mutableStateOf<String?>(null)
+
+    // For a tap on a row, which can be a slip. Asks first if that is turned on.
+    fun tap(name: String, number: String, before: String = "") {
+        if (app.settings.asksFirst) asked = Asked(name, number, before) else call(number, before = before)
+    }
+
+    fun remind(number: String) {
+        if (access.canNotify) reminding = number else messages.show(resources.getString(R.string.needs_notifications))
+    }
+
+    fun setReminder(number: String, at: Long) {
+        app.reminders.set(number, at)
+        messages.show(resources.getString(R.string.reminder_set, clock(at)), { app.reminders.remove(number) })
+    }
+
     fun call(number: String, sim: PhoneAccountHandle? = null, before: String = "") = tell(app.dialing.call(number, sim, before))
 
     fun voicemail() = tell(app.dialing.voicemail())
@@ -105,7 +133,7 @@ class Caller(private val app: PhoneApp, private val access: Access, private val 
         when (result) {
             Dialed.DONE -> {}
             Dialed.NOT_ALLOWED -> if (access.needPhoneApp()) access.askToCall()
-            Dialed.FAILED -> messages.show(failed)
+            Dialed.FAILED -> messages.show(resources.getString(R.string.call_failed))
         }
     }
 }
@@ -115,7 +143,7 @@ fun AppScreens(app: PhoneApp, start: Start?, onStarted: (Start) -> Unit) {
     val access = rememberAccess(app)
     val messages = rememberMessages()
     val resources = LocalResources.current
-    val caller = Caller(app, access, messages, stringResource(R.string.call_failed))
+    val caller = remember(access, messages, resources) { Caller(app, access, messages, resources) }
     val saved = rememberSaveableStateHolder()
     var places by rememberSaveable(stateSaver = PlaceSaver) { mutableStateOf(listOf<Place>(Place.Home)) }
 
@@ -137,7 +165,11 @@ fun AppScreens(app: PhoneApp, start: Start?, onStarted: (Start) -> Unit) {
 
     LaunchedEffect(start) {
         if (start == null) return@LaunchedEffect
-        change(if (start.number == null) listOf(Place.Home) else listOf(Place.Home, Place.Dial(start.number, System.currentTimeMillis())))
+        if (start.isReminder && !start.number.isNullOrEmpty()) {
+            app.contacts.load(listOf(start.number))
+            caller.remind(start.number)
+        }
+        change(if (start.number == null || start.isReminder) listOf(Place.Home) else listOf(Place.Home, Place.Dial(start.number, System.currentTimeMillis())))
         onStarted(start)
     }
 
@@ -167,6 +199,7 @@ fun AppScreens(app: PhoneApp, start: Start?, onStarted: (Start) -> Unit) {
         app.historyFile.outcome = null
     }
 
+    CallerBoxes(app, caller)
     Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
         Column(Modifier.fillMaxSize()) {
             val isOnPhone = app.calls.isOnPhone
@@ -178,12 +211,13 @@ fun AppScreens(app: PhoneApp, start: Start?, onStarted: (Start) -> Unit) {
                     when (val place = places.last()) {
                         Place.Home -> HomePage(app, access, messages, caller, ::open)
                         is Place.Dial -> DialPage(app, access, messages, caller, place.number, ::open, ::back)
-                        is Place.Number -> NumberPage(app, access, messages, caller, place.number, ::back)
+                        is Place.Number -> NumberPage(app, access, messages, caller, place.number, ::open, ::back)
                         Place.Find -> FindPage(app, caller, ::open, ::back)
                         Place.Settings -> SettingsPage(app, access, messages, ::open, ::back)
                         Place.Speed -> SpeedPage(app, access, ::back)
                         Place.Replies -> RepliesPage(app, ::back)
                         Place.Licences -> LicencesPage(::back)
+                        is Place.Series -> SeriesPage(app, access, messages, place.number, ::back)
                     }
                 }
             }
