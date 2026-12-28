@@ -144,6 +144,7 @@
     <!-- Remind me -->
     <string name="remind_me">Remind me</string>
     <string name="in_1_hour">In 1 hour</string>
+    <string name="this_morning">This morning</string>
     <string name="this_evening">This evening</string>
     <string name="tomorrow_morning">Tomorrow morning</string>
     <string name="reminder_set">You will be reminded around %s</string>
@@ -187,7 +188,7 @@
     <string name="silence_hidden_note">They don\'t ring. You find them under missed calls.</string>
     <string name="silence_unknown">Silence unknown callers</string>
     <string name="silence_unknown_note">Who is not in your contacts and was never called by you doesn\'t ring. A second try within 15 minutes does.</string>
-    <string name="needs_contacts">Without access to your contacts everybody rings.</string>
+    <string name="needs_contacts">Without access to your contacts and calls everybody rings.</string>
     <string name="needs_role">Make this the phone app first</string>
     <string name="series">Silence number series</string>
     <string name="series_note">Numbers that begin the same, as spam often does</string>

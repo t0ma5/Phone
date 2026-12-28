@@ -8,6 +8,8 @@ import android.util.Log
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import phone.app.PhoneApp
+import phone.app.data.Dialed
+import phone.app.data.Reminder
 
 private const val HOUR = 60 * 60_000L
 
@@ -21,8 +23,7 @@ class ButtonReceiver : BroadcastReceiver() {
             MUTE -> app.calls.mute(!app.calls.sound.isMuted)
             SPEAKER -> app.calls.turnSpeaker()
             CALL_REMINDED -> intent.data?.schemeSpecificPart?.let {
-                app.notifications.forgetReminder(it)
-                app.dialing.call(it)
+                if (app.dialing.call(it) == Dialed.DONE) app.notifications.forgetReminder(it)
             }
             LATER -> intent.data?.schemeSpecificPart?.let {
                 app.notifications.forgetReminder(it)
@@ -75,22 +76,46 @@ class MissedReceiver : BroadcastReceiver() {
 class ReminderReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
         val app = context.applicationContext as PhoneApp
-        // Here, on the main thread, so nothing else changes the list meanwhile. It also sets the alarm for the next one.
-        val due = app.reminders.takeDue(System.currentTimeMillis())
-        if (due.isNotEmpty()) later(app) { for (one in due) if (!app.reminders.isDone(one)) app.notifications.remind(one.number) }
+        val due = takeDue(app)
+        if (due.isNotEmpty()) later(app) { show(app, due) }
+    }
+
+    companion object {
+        // Also when the app starts: Android drops the alarms of an app that was stopped in its settings
+        fun check(app: PhoneApp) {
+            val due = takeDue(app)
+            if (due.isNotEmpty()) app.scope.launch(Dispatchers.IO) { show(app, due) }
+        }
+
+        // On the main thread, so nothing else changes the list meanwhile. It also sets the alarm for the next one.
+        // What can't be shown now stays in the list, until notifications are on and the app is opened.
+        private fun takeDue(app: PhoneApp): List<Reminder> = when {
+            app.reminders.all.isEmpty() -> emptyList()
+            app.notifications.canRemind -> app.reminders.takeDue(System.currentTimeMillis())
+            else -> emptyList<Reminder>().also { app.reminders.plan(System.currentTimeMillis()) }
+        }
+
+        private fun show(app: PhoneApp, due: List<Reminder>) {
+            for (one in due) try {
+                if (!app.reminders.isDone(one)) app.notifications.remind(one.number)
+            } catch (e: RuntimeException) {
+                Log.e("Phone", "Could not show a reminder", e)
+            }
+        }
     }
 }
 
 // Android waits about ten seconds for it
 private fun BroadcastReceiver.later(app: PhoneApp, work: () -> Unit) {
-    val wait = goAsync()
+    // null: not called by Android
+    val wait: BroadcastReceiver.PendingResult? = goAsync()
     app.scope.launch(Dispatchers.IO) {
         try {
             work()
         } catch (e: RuntimeException) {
             Log.e("Phone", "Could not show a notification", e)
         } finally {
-            wait.finish()
+            wait?.finish()
         }
     }
 }

@@ -133,7 +133,8 @@ class DataTest {
         assertEquals("+35850", numbers.seriesOf("050")?.start)
         assertEquals("+44203", numbers.seriesOf("+44 20 3")?.start)
         assertEquals("+44203", numbers.seriesOf("0044 203")?.start)
-        assertNull(numbers.seriesOf("+4"))
+        // A whole country
+        assertNull(numbers.seriesOf("+44"))
         assertNull(numbers.seriesOf("Anna"))
         val series = listOf(numbers.seriesOf("050 444")!!)
         assertTrue(numbers.isIn(series, STRANGER))
@@ -152,7 +153,8 @@ class DataTest {
         val day = LocalDate.of(2027, 1, 15)
         fun times(hour: Int, minute: Int) = reminderTimes(day.atTime(hour, minute)).map { it.first to it.second }
         assertEquals(listOf(Soon.HOUR to day.atTime(11, 5), Soon.EVENING to day.atTime(19, 0)), times(10, 5))
-        assertEquals(listOf(Soon.HOUR to day.atTime(19, 30), Soon.MORNING to day.plusDays(1).atTime(9, 0)), times(18, 30))
+        assertEquals(listOf(Soon.HOUR to day.atTime(19, 30), Soon.TOMORROW to day.plusDays(1).atTime(9, 0)), times(18, 30))
+        assertEquals(listOf(Soon.HOUR, Soon.TODAY, Soon.EVENING), times(0, 30).map { it.first })
     }
 
     @Test
@@ -169,12 +171,30 @@ class DataTest {
         assertEquals(listOf(JOSE), reminders.all.map { it.number })
         assertFalse(reminders.isDone(due))
         // Nobody answered
-        FakeHistory.add(ANNA, Calls.OUTGOING_TYPE, now + 1500, 0)
+        FakeHistory.add(ANNA, Calls.OUTGOING_TYPE, due.since + 1, 0)
         assertFalse(reminders.isDone(due))
-        FakeHistory.add(ANNA, Calls.OUTGOING_TYPE, now + 1600, 30)
+        FakeHistory.add(ANNA, Calls.OUTGOING_TYPE, due.since + 2, 30)
         assertTrue(reminders.isDone(due))
         reminders.remove(JOSE)
         assertNull(shadowOf(app.getSystemService(AlarmManager::class.java)).peekNextScheduledAlarm())
+    }
+
+    @Test
+    fun `a reminder waits while notifications are off`() {
+        val manager = shadowOf(app.getSystemService(NotificationManager::class.java))
+        app.reminders.set(ANNA, System.currentTimeMillis() - 1)
+        manager.setNotificationsEnabled(false)
+        ReminderReceiver().onReceive(app, Intent())
+        assertEquals(1, app.reminders.all.size)
+        manager.setNotificationsEnabled(true)
+        ReminderReceiver().onReceive(app, Intent())
+        assertEquals(0, app.reminders.all.size)
+    }
+
+    @Test
+    fun `no reminder for a code`() {
+        app.reminders.set("*21*0401111111#", System.currentTimeMillis() + 1000)
+        assertTrue(app.reminders.all.isEmpty())
     }
 
     @Test
@@ -234,10 +254,14 @@ class DataTest {
 
     @Test
     fun `links fill in the number`() {
-        fun read(action: String, address: String?) = readStart(Intent(action, address?.let(Uri::parse)))
+        fun read(action: String, address: String?) = readStart(Intent(action, address?.let(Uri::parse)), "secret")
         assertEquals("+358401111111", read(Intent.ACTION_VIEW, "tel:+358%2040%201111111")?.number)
         assertEquals("", read(Intent.ACTION_DIAL, null)?.number)
         assertNull(read(Intent.ACTION_MAIN, null))
+        // Another app can't open the question of the reminder
+        assertNull(read(MainActivity.REMIND, "tel:$ANNA"))
+        val own = Intent(MainActivity.REMIND, Uri.parse("tel:$ANNA")).putExtra(MainActivity.TOKEN, "secret")
+        assertEquals(true, readStart(own, "secret")?.isReminder)
     }
 
     @Test

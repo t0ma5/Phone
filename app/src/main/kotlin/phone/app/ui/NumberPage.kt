@@ -41,6 +41,7 @@ import phone.app.R
 import phone.app.data.Entry
 import phone.app.data.Kind
 import phone.app.data.block
+import phone.app.data.canRemindOf
 import phone.app.data.isBlocked
 
 // number: empty for the hidden callers
@@ -109,7 +110,7 @@ fun NumberPage(app: PhoneApp, access: Access, messages: Messages, caller: Caller
                     messages.show(willAsk)
                 } else null,
                 when {
-                    number.isEmpty() -> null
+                    !canRemindOf(number) -> null
                     reminder == null -> Choice(R.string.remind_me) { caller.remind(number) }
                     else -> Choice(R.string.remove_reminder) {
                         app.reminders.remove(number)

@@ -21,8 +21,9 @@ import phone.app.ui.AppTheme
 // isReminder: asks when to be reminded of that number
 class Start(val number: String?, val isReminder: Boolean = false)
 
-fun readStart(intent: Intent): Start? = when {
-    intent.action == MainActivity.REMIND -> Start(digits(intent.data?.schemeSpecificPart.orEmpty()).take(100), isReminder = true)
+// token: that of the settings. With it the page was opened by a notification of this app.
+fun readStart(intent: Intent, token: String): Start? = when {
+    intent.action == MainActivity.REMIND -> if (intent.getStringExtra(MainActivity.TOKEN) != token) null else Start(digits(intent.data?.schemeSpecificPart.orEmpty()).take(100), isReminder = true)
     intent.data?.scheme.equals("tel", ignoreCase = true) -> Start(digits(PhoneNumberUtils.convertKeypadLettersToDigits(intent.data?.schemeSpecificPart.orEmpty())).take(100))
     intent.action == Intent.ACTION_DIAL -> Start("")
     intent.action == Intent.ACTION_VIEW -> Start(null)
@@ -55,11 +56,15 @@ class MainActivity : ComponentActivity() {
     private fun read(intent: Intent) {
         // Opened from the list of recent apps: that was then
         if (intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY != 0) return
-        readStart(intent)?.let { start = it }
+        val next = readStart(intent, app.settings.token) ?: return
+        start = next
+        // From the notification of a reminder on Android 11, which can't close itself
+        if (!next.isReminder && !next.number.isNullOrEmpty()) app.notifications.forgetReminder(next.number)
     }
 
     companion object {
         const val REMIND = "remind"
+        const val TOKEN = "token"
     }
 
     private fun setBars(light: Boolean) {

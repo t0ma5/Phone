@@ -13,17 +13,20 @@ import phone.app.calls.ReminderReceiver
 // since: when it was asked for
 data class Reminder(val number: String, val at: Long, val since: Long)
 
-enum class Soon { HOUR, EVENING, MORNING }
+enum class Soon { HOUR, TODAY, EVENING, TOMORROW }
 
 private const val EVENING = 19
 private const val MORNING = 9
 
+// A code of the phone company is nothing to be called back
+fun canRemindOf(number: String) = number.isNotBlank() && number.none { it in "*#,;" }
+
 // What can be chosen. In the evening there is only the next morning.
 fun reminderTimes(now: LocalDateTime): List<Pair<Soon, LocalDateTime>> {
-    val evening = now.toLocalDate().atTime(EVENING, 0)
+    val day = now.toLocalDate()
     // At half past six "this evening" would be sooner than "in 1 hour"
-    val later = if (now.plusHours(1).isBefore(evening)) Soon.EVENING to evening else Soon.MORNING to now.toLocalDate().plusDays(1).atTime(MORNING, 0)
-    return listOf(Soon.HOUR to now.plusHours(1), later)
+    val today = listOf(Soon.HOUR to now.plusHours(1), Soon.TODAY to day.atTime(MORNING, 0), Soon.EVENING to day.atTime(EVENING, 0)).filter { !it.second.isBefore(now.plusHours(1)) }
+    return if (today.size > 1) today else today + (Soon.TOMORROW to day.plusDays(1).atTime(MORNING, 0))
 }
 
 fun millisOf(time: LocalDateTime): Long = time.atZone(ZoneId.systemDefault()).toInstant().toEpochMilli()
@@ -44,7 +47,7 @@ class Reminders(private val context: Context, private val settings: Settings, pr
     fun find(number: String): Reminder? = numbers.key(number).let { key -> all.firstOrNull { numbers.key(it.number) == key } }
 
     fun set(number: String, at: Long) {
-        if (number.isBlank()) return
+        if (!canRemindOf(number)) return
         keep(all.filter { numbers.key(it.number) != numbers.key(number) } + Reminder(number, at, System.currentTimeMillis()))
     }
 
@@ -53,22 +56,29 @@ class Reminders(private val context: Context, private val settings: Settings, pr
     // Those whose time has come. They are out of the list then.
     fun takeDue(now: Long): List<Reminder> {
         val (due, rest) = all.partition { it.at <= now }
-        keep(rest)
+        keep(rest, now)
         return due
     }
 
-    private fun keep(next: List<Reminder>) {
+    private fun keep(next: List<Reminder>, now: Long = System.currentTimeMillis()) {
         settings.reminders = next.map { "${it.at} ${it.since} ${it.number}" }.toSet()
-        plan()
+        plan(now)
     }
 
-    // One alarm, for the next one. Not to the minute: that would need another permission.
-    fun plan() {
+    // For the next one after now. Not to the minute: that would need another permission. Two alarms, and the first one to come counts:
+    // one within ten minutes, but not while the phone sleeps deeply, and one that comes then too, but can be 45 minutes late.
+    fun plan(now: Long) {
         val alarms = context.getSystemService(AlarmManager::class.java) ?: return
-        val wake = PendingIntent.getBroadcast(context, 0, Intent(context, ReminderReceiver::class.java), PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
+        fun wake(code: Int) = PendingIntent.getBroadcast(context, code, Intent(context, ReminderReceiver::class.java), PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
         try {
-            val next = all.firstOrNull()
-            if (next == null) alarms.cancel(wake) else alarms.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, next.at, wake)
+            val next = all.firstOrNull { it.at > now }
+            if (next == null) {
+                alarms.cancel(wake(0))
+                alarms.cancel(wake(1))
+            } else {
+                alarms.setWindow(AlarmManager.RTC_WAKEUP, next.at, 10 * 60_000L, wake(0))
+                alarms.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, next.at, wake(1))
+            }
         } catch (e: RuntimeException) {
             Log.e("Phone", "No alarm for a reminder", e)
         }

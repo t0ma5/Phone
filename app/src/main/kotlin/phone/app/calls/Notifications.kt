@@ -60,6 +60,9 @@ class Notifications(private val app: PhoneApp) {
 
     val canShow get() = Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU || app.checkSelfPermission(POST_NOTIFICATIONS) == PERMISSION_GRANTED
 
+    // Turned off as a whole, or only this kind
+    val canRemind get() = manager.areNotificationsEnabled() && manager.getNotificationChannelCompat(REMINDERS)?.importance != NotificationManager.IMPORTANCE_NONE
+
     // Android 14 and up can take this away
     val canFillScreen get() = Build.VERSION.SDK_INT < Build.VERSION_CODES.UPSIDE_DOWN_CAKE || app.getSystemService(NotificationManager::class.java).canUseFullScreenIntent()
 
@@ -83,7 +86,7 @@ class Notifications(private val app: PhoneApp) {
         }
         // The number is shown at once, the name as soon as it is there
         val name = nameOf(info)
-        val now = listOf(info.id, info.phase, info.since, info.isQuiet, name, calls.sound.isMuted, calls.sound.now?.kind, calls.sound.ways.size)
+        val now = listOf(info.id, info.phase, info.since, info.isQuiet, name) + if (hasSoundButtons(info)) listOf(calls.sound.isMuted, calls.sound.now?.kind, canTurnSpeaker(calls.sound)) else emptyList()
         if (now == shown) return
         shown = now
         try {
@@ -132,7 +135,8 @@ class Notifications(private val app: PhoneApp) {
             .setForegroundServiceBehavior(NotificationCompat.FOREGROUND_SERVICE_IMMEDIATE)
             .setOngoing(true)
             .setSilent(!isLoud)
-            .setOnlyAlertOnce(true)
+            // A second call must come up again, and it is the same notification for Android
+            .setOnlyAlertOnce(!isLoud)
         if (info.phase == Phase.ACTIVE && info.since > 0) builder.setWhen(info.since).setShowWhen(true).setUsesChronometer(true)
         if (isLoud) builder.setFullScreenIntent(page, true)
         // Android refuses this look without the foreground, unless it may fill the screen
@@ -144,14 +148,18 @@ class Notifications(private val app: PhoneApp) {
             builder.addAction(0, app.getString(if (isRinging) R.string.decline else R.string.hang_up), end)
         }
         // Android puts them beside "Hang up". The words say what a press does, because a button can't look pressed there.
-        if (info.phase == Phase.ACTIVE || info.phase == Phase.DIALING) {
+        if (hasSoundButtons(info)) {
             builder.addAction(0, app.getString(if (sound.isMuted) R.string.unmute else R.string.mute), button(ButtonReceiver.MUTE, info.id))
-            if (sound.ways.size > 1 && sound.ways.any { it.kind == WayKind.SPEAKER }) {
+            if (canTurnSpeaker(sound)) {
                 builder.addAction(0, app.getString(if (sound.now?.kind == WayKind.SPEAKER) R.string.speaker_off else R.string.speaker), button(ButtonReceiver.SPEAKER, info.id))
             }
         }
         return builder.build()
     }
+
+    private fun hasSoundButtons(info: Info) = info.phase == Phase.ACTIVE || info.phase == Phase.DIALING
+
+    private fun canTurnSpeaker(sound: Sound) = sound.ways.size > 1 && sound.ways.any { it.kind == WayKind.SPEAKER }
 
     private fun textOf(info: Info) = when (info.phase) {
         Phase.RINGING -> R.string.incoming_call
@@ -197,7 +205,7 @@ class Notifications(private val app: PhoneApp) {
             val flags = PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
             builder.addAction(callBack(ButtonReceiver.CALL, number))
             builder.addAction(0, app.getString(R.string.message), PendingIntent.getActivity(app, 0, write, flags))
-            builder.addAction(0, app.getString(R.string.remind_me), PendingIntent.getActivity(app, 0, page(MainActivity.REMIND, number), flags))
+            builder.addAction(0, app.getString(R.string.remind_me), PendingIntent.getActivity(app, 0, page(MainActivity.REMIND, number).putExtra(MainActivity.TOKEN, app.settings.token), flags))
         }
         post(MISSED_ID, builder.build())
     }
@@ -227,9 +235,12 @@ class Notifications(private val app: PhoneApp) {
             .setPriority(NotificationCompat.PRIORITY_HIGH)
             .setAutoCancel(true)
             .addAction(callBack(ButtonReceiver.CALL_REMINDED, number))
-            .addAction(0, app.getString(R.string.in_1_hour), PendingIntent.getBroadcast(app, 0, numberButton(ButtonReceiver.LATER, number), flags))
+            .addAction(
+                NotificationCompat.Action.Builder(0, app.getString(R.string.in_1_hour), PendingIntent.getBroadcast(app, 0, numberButton(ButtonReceiver.LATER, number), flags))
+                    .setAuthenticationRequired(true).build(),
+            )
         // One for each number
-        if (canShow) post(REMINDER_ID, builder.build(), app.numbers.key(number))
+        post(REMINDER_ID, builder.build(), app.numbers.key(number))
     }
 
     fun forgetReminder(number: String) = manager.cancel(app.numbers.key(number), REMINDER_ID)

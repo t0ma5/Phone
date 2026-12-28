@@ -6,6 +6,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.core.content.edit
+import java.util.UUID
 import kotlin.properties.ReadWriteProperty
 import kotlin.reflect.KProperty
 
@@ -24,6 +25,10 @@ class Settings(context: Context) {
     // These callers don't ring, see Screening
     var silencesHidden by Saved(store, "silencesHidden", false)
     var silencesUnknown by Saved(store, "silencesUnknown", false)
+
+    // Only this app knows it, so no other one can press its buttons
+    private var secret by Saved(store, "secret", "")
+    val token: String get() = secret.ifEmpty { UUID.randomUUID().toString().also { secret = it } }
 
     // See Reminders
     var reminders by Saved<Set<String>>(store, "reminders", emptySet())

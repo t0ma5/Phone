@@ -44,6 +44,7 @@ import phone.app.R
 import phone.app.Start
 import phone.app.calls.Phase
 import phone.app.data.Dialed
+import phone.app.data.canRemindOf
 
 sealed interface Place {
     data object Home : Place
@@ -117,12 +118,15 @@ class Caller(private val app: PhoneApp, private val access: Access, private val 
     }
 
     fun remind(number: String) {
-        if (access.canNotify) reminding = number else messages.show(resources.getString(R.string.needs_notifications))
+        if (!canRemindOf(number)) return
+        if (app.notifications.canRemind) reminding = number else messages.show(resources.getString(R.string.needs_notifications))
     }
 
     fun setReminder(number: String, at: Long) {
+        val before = app.reminders.find(number)
         app.reminders.set(number, at)
-        messages.show(resources.getString(R.string.reminder_set, clock(at)), { app.reminders.remove(number) })
+        app.notifications.forgetReminder(number)
+        messages.show(resources.getString(R.string.reminder_set, clock(at)), { if (before == null) app.reminders.remove(number) else app.reminders.set(number, before.at) })
     }
 
     fun call(number: String, sim: PhoneAccountHandle? = null, before: String = "") = tell(app.dialing.call(number, sim, before))

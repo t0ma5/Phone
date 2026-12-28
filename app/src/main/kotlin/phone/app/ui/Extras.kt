@@ -32,15 +32,18 @@ import phone.app.data.reminderTimes
 @Composable
 fun ReminderBox(app: PhoneApp, number: String, onClose: () -> Unit, onChoose: (Long) -> Unit) {
     val times = remember { reminderTimes(LocalDateTime.now()) }
+    // The box can have been open for a while
+    fun millis(soon: Soon, time: LocalDateTime) = if (soon == Soon.HOUR) System.currentTimeMillis() + 60 * 60_000L else millisOf(time)
     ActionBox(stringResource(R.string.remind_me), nameOf(app, number), onClose, listOf(Action(stringResource(R.string.cancel), onClick = onClose))) {
         Column {
             for ((soon, time) in times) {
                 val name = when (soon) {
                     Soon.HOUR -> R.string.in_1_hour
+                    Soon.TODAY -> R.string.this_morning
                     Soon.EVENING -> R.string.this_evening
-                    Soon.MORNING -> R.string.tomorrow_morning
+                    Soon.TOMORROW -> R.string.tomorrow_morning
                 }
-                BoxRow(stringResource(name), clock(millisOf(time))) { onChoose(millisOf(time)) }
+                BoxRow(stringResource(name), clock(millisOf(time))) { onChoose(millis(soon, time)) }
             }
         }
     }
@@ -82,7 +85,7 @@ fun SeriesPage(app: PhoneApp, access: Access, messages: Messages, first: String,
         if (series == null || !access.needPhoneApp()) return
         app.settings.addSeries(series)
         typed = ""
-        if (!access.canReadContacts) access.askContacts()
+        if (!(access.canReadContacts && access.canRead)) access.askToRead()
     }
 
     ToolScreen(stringResource(R.string.series), back) {
@@ -100,8 +103,8 @@ fun SeriesPage(app: PhoneApp, access: Access, messages: Messages, first: String,
                 )
                 LineButton(stringResource(R.string.series_add), ::add, strong = true)
             }
-            if (all.isNotEmpty() && !access.canReadContacts) {
-                Notice(stringResource(R.string.needs_contacts), Action(stringResource(R.string.allow_contacts)) { access.askContacts() })
+            if (all.isNotEmpty() && !(access.canReadContacts && access.canRead)) {
+                Notice(stringResource(R.string.needs_contacts), Action(stringResource(R.string.turn_on)) { access.askToRead() })
             }
             for (series in all.sortedBy { it.start }) {
                 Press(series.typed, stringResource(R.string.series_remove)) {

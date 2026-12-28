@@ -6,9 +6,12 @@ Gallery and NoteSync. English only, dark by default. No internet permission, no 
 A step is done when its tests are green. Steps 1 and 2 are only done when they were tried on a real phone too. Nothing is built, locally or
 on GitHub, before the owner says so.
 
-**28 December 2026:** the code of all seven steps is written, by wish of the owner in one go. It builds on GitHub and the tests are green, but it was never on
-a phone, so steps 1 and 2 are not done yet. Fable has read all of it, and what it found was checked and put right. Left as it is: if a very long row of calls with one number is
-not read to its end yet, deleting it leaves the older ones.
+**28 December 2026:** all seven steps and the four features below are written. It builds on GitHub, the tests are green, and it starts on the OnePlus 13R. Nobody has
+made a call with it yet, so steps 1 and 2 are not done. Fable has read all of the code twice, and what it found was checked and put right, except this:
+
+- If a very long row of calls with one number is not read to its end yet, deleting it leaves the older ones.
+- The notification of a reminder stays if they have talked while it was already showing.
+- Series of numbers without + only work in countries where numbers begin with 0, or without anything before them. Elsewhere it asks for the +.
 
 ## Decided by the owner, 28 December 2026
 
@@ -102,7 +105,7 @@ with an icon and a word in white, so nobody has to tell the colors apart. Only h
 "Decline" is left and "Answer" right, with space between them. In the notification Android gives its own red and green. If calls are answered by mistake in a pocket,
 a setting for swiping comes later.
 
-A tap on a row calls at once. That is how phone apps work, but people also call by mistake. There is no question before it. "Hang up" is there at once instead.
+A tap on a row calls at once. That is how phone apps work, but people also call by mistake. "Hang up" is there at once. Who wants a question before it turns on "Ask before calling".
 
 ## How the hard parts work
 
@@ -210,6 +213,22 @@ come from `Letters.kt` of Messages.
 **Export** writes the history as a JSON file. The same file imported twice doesn't make everything double. Fossify's files can be read, if their
 format is still what it is today. A daily backup like the one of Messages comes later, only if missed.
 
+## Added on 28 December 2026
+
+Chosen by the owner from a list of ideas.
+
+- **Mute and speaker in the notification.** Android puts them beside "Hang up", if there is room. The words say what a press does ("Unmute"), because a button can't look pressed
+  there. Away from the speaker means to headphones or Bluetooth, if there are any, otherwise to the ear.
+- **Ask before calling**, off at first. Only for a tap on a row of a list. The call button, speed dial and choosing one of several numbers are no slips.
+- **Remind me**: on the page of an incoming call (it declines), in the notification of a missed call, and in the menu of a number. In 1 hour, this morning, this evening, or
+  tomorrow morning. One for each number. It doesn't come if they have talked since. "Call back" asks for the PIN on a locked phone. Reminders are kept in the settings and set again
+  after a reboot (`RECEIVE_BOOT_COMPLETED`) and when the app starts. No exact alarms: they need another permission. Two alarms instead, one within ten minutes and one for a phone
+  that sleeps deeply. If notifications are off, a reminder waits. Other apps can't open the question: it needs a secret that only this app knows.
+- **Series of numbers** don't ring, also not at a second try, unlike unknown callers: spam tries twice. Contacts, numbers that were called before, and everybody for a day after an
+  emergency call ring. "020 3" gets the country code of the SIM. A whole country can't be chosen. When in doubt it rings.
+
+Not added: a daily backup of the calls and searching by company (maybe later), deleting old calls by itself, SMS after a missed call, themes.
+
 ## Technology
 
 - The versions of Contacts and Messages: Kotlin 2.5.0, AGP 9.5.3, Compose BOM 2026.12.00, `minSdk` 30, `targetSdk` 37, one module, no Hilt, no Room. To
@@ -262,7 +281,9 @@ format is still what it is today. A daily backup like the one of Messages comes 
 3. Mute (does the other side really hear nothing?), speaker turned on before the other side answers, Bluetooth on and off.
 4. A second call: hold, swap, join, hang up one of them.
 5. The notification swiped away during a call. There is still a way back.
-6. `*#06#` in the dial pad: Android lets no app from outside read the IMEI, so it may do nothing. And a hidden number with "Silence hidden numbers" on: Android may not ask the app about those.
+6. "Mute" and "Speaker" in the notification. A second call while the page of the first is closed: does it come up with "Answer"?
+7. "Remind me" while it rings, with the phone left alone and locked for the hour.
+8. `*#06#` in the dial pad: Android lets no app from outside read the IMEI, so it may do nothing. And a hidden number with "Silence hidden numbers" on: Android may not ask the app about those.
 
 Emergency numbers are never called for a test.
 
@@ -301,7 +322,7 @@ summer are translations and newer libraries.
 | Always begin with the speaker, for people who hear badly | 5 | 200 | 6, new |
 | Filter: missed, incoming, outgoing, blocked | 5 | 222 | 3 |
 | Name of the SIM | 4 | 162 | 2, new |
-| Mute and speaker in the notification | 4 | 173 | 2, if Android leaves room for them |
+| Mute and speaker in the notification | 4 | 173 | added later |
 | Hide the keys while scrolling | 4 | 99 | 4, new |
 | Warning when flight mode is on | 4 | 34 | 1, new |
 | "+358" and "0" are the same in the search | 4 | 254 | 3 |

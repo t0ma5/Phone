@@ -10,6 +10,7 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
 import phone.app.calls.Calls
 import phone.app.calls.Notifications
+import phone.app.calls.ReminderReceiver
 import phone.app.data.Contacts
 import phone.app.data.Dialing
 import phone.app.data.History
@@ -47,5 +48,7 @@ class PhoneApp : Application() {
     override fun onCreate() {
         super.onCreate()
         calls.beginsWithSpeaker = { settings.beginsWithSpeaker }
+        // Later: the app may have been started for a call
+        scope.launch(Dispatchers.Main) { ReminderReceiver.check(this@PhoneApp) }
     }
 }

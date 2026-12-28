@@ -80,6 +80,7 @@ import phone.app.calls.Phase
 import phone.app.calls.Way
 import phone.app.calls.WayKind
 import phone.app.data.block
+import phone.app.data.canRemindOf
 
 // The only colors of the app, by decision of the owner: these must be found half asleep. White on them: 6.3 and 5.1 to 1.
 private val Red = Color(0xFFB03030)
@@ -224,6 +225,7 @@ private fun Ringing(app: PhoneApp, main: Info, others: List<Info>) {
         ReminderBox(app, main.number, { isReminding = false }) { at ->
             isReminding = false
             app.reminders.set(main.number, at)
+            app.notifications.forgetReminder(main.number)
             calls.end(main.id)
         }
     }
@@ -255,7 +257,7 @@ private fun Ringing(app: PhoneApp, main: Info, others: List<Info>) {
         val canWrite = main.canDeclineWithText && main.number.isNotEmpty()
         // Declines too. Without notifications nobody would be reminded.
         val remind: @Composable (Modifier) -> Unit = { modifier -> LineButton(stringResource(R.string.remind_me), { isReminding = true }, modifier) }
-        val canRemind = main.number.isNotEmpty() && app.notifications.canShow
+        val canRemind = canRemindOf(main.number) && app.notifications.canRemind
         val buttons = listOfNotNull(silence, if (canRemind) remind else null, if (canWrite) write else null)
         // Below each other with large text, all in one row with the phone held sideways
         val inRow = if (LocalDensity.current.fontScale > 1.3f) 1 else if (LocalConfiguration.current.screenWidthDp >= 600) 3 else 2

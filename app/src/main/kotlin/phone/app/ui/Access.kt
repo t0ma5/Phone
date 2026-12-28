@@ -31,6 +31,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import phone.app.PhoneApp
 import phone.app.R
+import phone.app.calls.ReminderReceiver
 
 class Access(private val app: PhoneApp) {
     // Everything here can change while the app is in the background, so it is looked at again each time
@@ -60,6 +61,7 @@ class Access(private val app: PhoneApp) {
         app.sims.look()
         app.history.refresh()
         app.contacts.readPeople()
+        ReminderReceiver.check(app)
     }
 
     // true if it can go on now, otherwise Android asks
