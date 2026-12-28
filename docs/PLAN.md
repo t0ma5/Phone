@@ -259,7 +259,7 @@ Not added: a daily backup of the calls and searching by company (maybe later), d
   - It tries: decline and answer in the notification, on the page, and on a locked phone with a PIN. Mute, hanging up on both sides, two calls with hold and swap, calling, a missed
     call, a reminder after a restart, unknown callers and their second try.
   - It can't: sound, the speaker (it has only that one), Bluetooth, what OnePlus changes, and a second call that comes in, because its radio doesn't pass that on.
-  - Its radio sometimes drops a call the moment it is answered. The test sees that in the log and tries again.
+  - Its radio sometimes drops all calls the moment one is answered or two are swapped. The test sees that in the log and tries again.
   - It found on its first day that "Answer" in the notification asked for the PIN on a locked phone.
 - Each version that changes `calls/` is still tried by hand first, see below.
 - Must hold: 10,000 calls scroll smoothly. "Answer" is there before the name is. No case of two calls ends without "Hang up".

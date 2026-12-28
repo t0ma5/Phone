@@ -53,12 +53,14 @@ def radio():
     return adb("logcat", "-d", "-b", "radio")
 
 
-# Now and then the simulated radio drops a call by itself as soon as it is answered: Android said ANSWER, nobody said HANGUP,
-# and the next list of the calls is empty
+# Now and then the simulated radio drops all calls by itself when one is answered or two are swapped: Android said ANSWER or
+# SWITCH, nobody said HANGUP, and the next list of the calls is empty
 def radio_dropped_it():
-    before, answered, after = radio().rpartition("> ANSWER")
-    calls = re.search("< GET_CURRENT_CALLS ([{].*)", after)
-    return bool(answered and calls and calls.group(1).startswith("{}") and "> HANGUP" not in after[:calls.start()])
+    after = re.split("> ANSWER|> REQUEST_SWITCH_WAITING", radio())[1:]
+    if not after:
+        return False
+    calls = re.search("< GET_CURRENT_CALLS ([{].*)", after[-1])
+    return bool(calls and calls.group(1).startswith("{}") and "> HANGUP" not in after[-1][:calls.start()])
 
 
 def picture(name):
@@ -156,6 +158,12 @@ def home():
     time.sleep(1)
 
 
+# The list of calls, whatever was open before. The notification of missed calls goes away with it.
+def show_calls():
+    shell(f"am start -W -a android.intent.action.VIEW -t vnd.android.cursor.dir/calls {APP}")
+    time.sleep(2)
+
+
 def end_all():
     for number in (ANNA, STRANGER, OTHER, SPAM):
         gsm(f"cancel {number}")
@@ -194,6 +202,7 @@ def test(name):
                 if tries < 4 and radio_dropped_it():
                     print("The radio of the emulator dropped the call, once more")
                     end_all()
+                    show_calls()
                     home()
                     adb("logcat", "-c")
                     continue
@@ -403,6 +412,8 @@ def outgoing():
 
 @test("A missed call")
 def missed():
+    show_calls()
+    home()
     ring(STRANGER)
     see("Answer")
     gsm(f"cancel {STRANGER}")
@@ -445,7 +456,7 @@ def reminder():
 
 @test("Unknown callers are silent, a second try rings")
 def unknown():
-    shell(f"am start -W -n {APP}/.MainActivity")
+    show_calls()
     tap("Menu")
     tap("Settings")
     see("Ask before calling", part=True)
