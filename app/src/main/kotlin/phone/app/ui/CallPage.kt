@@ -197,8 +197,9 @@ private fun rememberPhoto(app: PhoneApp, address: String): ImageBitmap? {
 private fun CallColumn(top: @Composable ColumnScope.() -> Unit, middle: @Composable ColumnScope.() -> Unit, buttons: @Composable RowScope.() -> Unit = {}) {
     Column(Modifier.page().fillMaxSize().padding(horizontal = SidePadding)) {
         BoxWithConstraints(Modifier.weight(1f).fillMaxWidth()) {
-            Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).heightIn(min = maxHeight), Arrangement.SpaceBetween) {
-                Column(Modifier.fillMaxWidth().padding(top = if (maxHeight < 360.dp) 12.dp else 48.dp, bottom = 16.dp), Arrangement.spacedBy(8.dp), Alignment.CenterHorizontally, top)
+            val room = maxHeight
+            Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).heightIn(min = room), Arrangement.SpaceBetween) {
+                Column(Modifier.fillMaxWidth().padding(top = if (room < 360.dp) 12.dp else 48.dp, bottom = 16.dp), Arrangement.spacedBy(8.dp), Alignment.CenterHorizontally, top)
                 Column(Modifier.fillMaxWidth(), Arrangement.spacedBy(12.dp), content = middle)
             }
         }
