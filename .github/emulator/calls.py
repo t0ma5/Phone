@@ -87,6 +87,32 @@ def see(text, seconds=20, part=False):
             raise Failed(f'"{text}" is not there. There is: {seen}')
 
 
+# For the open notifications of a call: its clock never stands still, so the windows can't be read there
+def tap_at(x, y):
+    width, height = map(int, re.findall("[0-9]+", shell("wm size"))[:2])
+    shell(f"input tap {int(width * x)} {int(height * y)}")
+    time.sleep(2)
+
+
+def notification_has(text, seconds=10):
+    end = time.time() + seconds
+    while f'"{text}"' not in shell("dumpsys notification --noredact"):
+        if time.time() > end:
+            raise Failed(f'the notification has no "{text}"')
+        time.sleep(1)
+
+
+def biggest(text):
+    found = [node for node in nodes() if text.lower() in words(node)]
+    if not found:
+        raise Failed(f'"{text}" is not there')
+
+    def size(node):
+        left, top, right, bottom = map(int, re.findall("[0-9]+", node.get("bounds")))
+        return (right - left) * (bottom - top), (left + right) // 2, (top + bottom) // 2
+    return max(size(node) for node in found)
+
+
 def tap(text, seconds=20, part=False):
     left, top, right, bottom = map(int, re.findall("[0-9]+", see(text, seconds, part).get("bounds")))
     shell(f"input tap {(left + right) // 2} {(top + bottom) // 2}")
@@ -205,13 +231,13 @@ def buttons():
     see("Keypad")
     home()
     shell("cmd statusbar expand-notifications")
-    see("Hang up")
+    time.sleep(2)
     picture("shade")
-    tap("Mute")
-    see("Unmute")
-    see("Speaker")
+    notification_has("Mute")
+    tap_at(0.715, 0.353)
     picture("shade-muted")
-    tap("Hang up")
+    notification_has("Unmute")
+    tap_at(0.285, 0.353)
     wait_state(IDLE)
 
 
@@ -228,31 +254,55 @@ def other_side():
         raise Failed("the page of the call is still there")
 
 
-@test("A call while the phone is locked and dark")
-def locked():
+def unlock():
+    end_all()
+    shell("input keyevent KEYCODE_WAKEUP")
+    shell("wm dismiss-keyguard")
+    time.sleep(2)
+    shell(f"input text {PIN}")
+    shell("input keyevent KEYCODE_ENTER")
+    time.sleep(2)
+    shell(f"locksettings clear --old {PIN}")
+    shell("wm dismiss-keyguard")
+    shell("svc power stayon true")
+
+
+def answer_locked(name, press):
     shell(f"locksettings set-pin {PIN}")
     try:
         shell("svc power stayon false")
         shell("input keyevent KEYCODE_SLEEP")
         time.sleep(3)
         ring(ANNA)
-        see("Answer")
         see("Silence")
-        picture("locked")
-        tap("Answer")
+        picture(name)
+        press()
         wait_state(TALKING)
         see("Hang up")
-        picture("locked-talking")
+        picture(name + "-talking")
         tap("Hang up")
         wait_state(IDLE)
         time.sleep(3)
-        picture("locked-after")
+        picture(name + "-after")
+    except Failed:
+        picture(name + "-failed")
+        raise
     finally:
-        end_all()
-        shell("input keyevent KEYCODE_WAKEUP")
-        shell(f"locksettings clear --old {PIN}")
-        shell("wm dismiss-keyguard")
-        shell("svc power stayon true")
+        unlock()
+
+
+@test("Locked and dark: the large button")
+def locked_page():
+    def press():
+        _, x, y = biggest("Answer")
+        shell(f"input tap {x} {y}")
+    answer_locked("locked-page", press)
+
+
+# Android can show the notification above the page. It must not ask for the PIN.
+@test("Locked and dark: the button in the notification")
+def locked_notification():
+    answer_locked("locked-notification", lambda: tap("Answer"))
 
 
 @test("A second call comes up again, hold and swap")

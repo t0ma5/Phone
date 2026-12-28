@@ -4,6 +4,7 @@ package phone.app.calls
 
 import android.annotation.SuppressLint
 import android.app.KeyguardManager
+import android.content.Context
 import android.content.Intent
 import android.os.Build
 import android.os.OutcomeReceiver
@@ -73,7 +74,7 @@ class PhoneService : InCallService(), Mixer {
             !info.isIncoming -> openPage()
             info.isQuiet -> {}
             // If the phone is locked the notification opens the page. Both, because some phones leave one of them out.
-            isLocked() || !app.notifications.canFillScreen || !app.notifications.canShow || wantsPage() -> openPage()
+            isLocked(this) || !app.notifications.canFillScreen || !app.notifications.canShow || wantsPage() -> openPage()
         }
     }
 
@@ -94,13 +95,6 @@ class PhoneService : InCallService(), Mixer {
     // Somebody pressed the volume key. Android has made it silent already.
     override fun onSilenceRinger() {
         app.calls.all.filter { it.phase == Phase.RINGING }.forEach { app.calls.silence(it.id) }
-    }
-
-    private fun isLocked() = try {
-        !getSystemService(PowerManager::class.java).isInteractive || getSystemService(KeyguardManager::class.java).isKeyguardLocked
-    } catch (e: RuntimeException) {
-        Log.w(TAG, "Is it locked?", e)
-        true
     }
 
     // The settings are a file, and a broken file must not end a call
@@ -199,6 +193,14 @@ class PhoneService : InCallService(), Mixer {
             Log.w(TAG, "The sound stays where it is", error)
         }
     }
+}
+
+// Or dark
+fun isLocked(context: Context): Boolean = try {
+    !context.getSystemService(PowerManager::class.java).isInteractive || context.getSystemService(KeyguardManager::class.java).isKeyguardLocked
+} catch (e: RuntimeException) {
+    Log.w(TAG, "Is it locked?", e)
+    true
 }
 
 @Suppress("DEPRECATION")

@@ -19,6 +19,7 @@ class ButtonReceiver : BroadcastReceiver() {
         val app = context.applicationContext as PhoneApp
         when (intent.action) {
             END -> app.calls.end(intent.getIntExtra(ID, 0))
+            ANSWER -> app.calls.answer(intent.getIntExtra(ID, 0))
             AGAIN -> app.notifications.showAgain()
             MUTE -> app.calls.mute(!app.calls.sound.isMuted)
             SPEAKER -> app.calls.turnSpeaker()
@@ -41,6 +42,7 @@ class ButtonReceiver : BroadcastReceiver() {
 
     companion object {
         const val END = "end"
+        const val ANSWER = "answer"
         const val AGAIN = "again"
         const val MUTE = "mute"
         const val SPEAKER = "speaker"
