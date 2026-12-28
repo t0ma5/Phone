@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- From Feather (MIT) -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24">
+    <path
+        android:pathData="M1,1l22,22M9,9v3a3,3 0,0 0,5.12 2.12M15,9.34V4a3,3 0,0 0,-5.94 -0.6M17,16.95A7,7 0,0 1,5 12v-2M19,10v2a7,7 0,0 1,-0.11 1.23M12,19v4M8,23h8"
+        android:strokeColor="#FFFFFFFF"
+        android:strokeWidth="1.5"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round" />
+</vector>

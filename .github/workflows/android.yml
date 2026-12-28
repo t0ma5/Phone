@@ -1,0 +1,181 @@
+name: Android
+
+# Only when started by hand: nothing is built before the owner says so
+on:
+  workflow_dispatch:
+    inputs:
+      release:
+        description: "Publish it as a release, with the text of docs/RELEASE.md (from another branch than main: only a draft)"
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: android-${{ github.ref }}-${{ inputs.release }}
+  cancel-in-progress: true
+
+# Actions are pinned to commit SHAs (tag in the comment), so a moved tag can't change what runs
+jobs:
+  tests:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - uses: gradle/actions/wrapper-validation@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6.5.0
+      # The tests imitate Android 16, which needs Java 21
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: "21"
+          # The list of files makes the name of the cache. Each job needs other libraries, so each has its own.
+          cache: gradle
+          cache-dependency-path: |
+            gradle/libs.versions.toml
+            app/build.gradle.kts
+      - uses: android-actions/setup-android@be39fa834029ff78f1a44aa3bb0819b8fc2bd8fd # v4
+      - name: Cache the Android files of the tests
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.m2/repository/org/robolectric
+          key: robolectric-${{ hashFiles('gradle/libs.versions.toml') }}
+      - name: Tests
+        timeout-minutes: 12
+        run: ./gradlew testDebugUnitTest --no-daemon
+      - name: Upload reports and pictures
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: reports
+          path: |
+            app/build/reports
+            app/build/screenshots
+
+  lint:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - uses: gradle/actions/wrapper-validation@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6.5.0
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: "21"
+          cache: gradle
+          cache-dependency-path: |
+            gradle/libs.versions.toml
+            app/build.gradle.kts
+            build.gradle.kts
+      - uses: android-actions/setup-android@be39fa834029ff78f1a44aa3bb0819b8fc2bd8fd # v4
+      - name: Lint
+        run: ./gradlew lintDebug --no-daemon
+      - name: Upload the report
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: lint
+          path: app/build/reports
+
+  # With the signing secrets: the release. Without them: a test version, "phone.app.debug", which is signed with
+  # another key each time, so the one before must be removed from the phone first.
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - uses: gradle/actions/wrapper-validation@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6.5.0
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: "21"
+          cache: gradle
+          cache-dependency-path: |
+            gradle/libs.versions.toml
+            app/build.gradle.kts
+      - uses: android-actions/setup-android@be39fa834029ff78f1a44aa3bb0819b8fc2bd8fd # v4
+      - name: Release signing
+        env:
+          KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+        run: |
+          if [ -z "$KEYSTORE_BASE64" ]; then
+            echo "::warning::The signing secrets are missing, so this is only a test version"
+            echo "KIND=debug" >> "$GITHUB_ENV"
+            exit 0
+          fi
+          echo "KIND=release" >> "$GITHUB_ENV"
+          echo "$KEYSTORE_BASE64" | base64 -d > keystore.jks
+          printf '%s\n' "keyAlias=$KEY_ALIAS" "keyPassword=$KEY_PASSWORD" "storeFile=keystore.jks" "storePassword=$KEYSTORE_PASSWORD" > keystore.properties
+      - name: Build the APK
+        run: ./gradlew "assemble${KIND^}" --no-daemon
+      - name: Remove the signing key
+        if: always()
+        run: rm -f keystore.jks keystore.properties
+      - name: Name the APK
+        run: |
+          mkdir dist
+          if [ "$KIND" = release ]; then END=""; else END="-test"; fi
+          cp "app/build/outputs/apk/$KIND/app-$KIND.apk" "dist/Phone_0.1.${GITHUB_RUN_NUMBER}$END.apk"
+      - name: Check that the app can't go online
+        run: |
+          "$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)/aapt2" dump permissions dist/*.apk | tee permissions.txt
+          grep -q READ_CALL_LOG permissions.txt
+          ! grep -E "INTERNET|NETWORK|WIFI|gms|AD_ID" permissions.txt
+      - name: Upload the APK
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: Phone_0.1.${{ github.run_number }}
+          path: dist/*.apk
+          if-no-files-found: error
+
+  # Only runs when started by hand with "release"
+  release:
+    if: inputs.release
+    needs: [tests, lint, build]
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    env:
+      APP: Phone
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - name: Check the text
+        run: |
+          # Test versions count too. Empty before the first release.
+          last=$(gh release list --exclude-drafts --limit 1 --json tagName -q '.[].tagName')
+          if [ -n "$last" ]; then
+            git fetch -q --depth=1 origin "refs/tags/$last:refs/tags/$last"
+          fi
+          if grep -q TODO docs/RELEASE.md || { [ -n "$last" ] && git diff --quiet "$last" HEAD -- docs/RELEASE.md; }; then
+            echo "::error::docs/RELEASE.md still needs the text for this release"
+            exit 1
+          fi
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
+        with:
+          pattern: "*_0.1.${{ github.run_number }}"
+          merge-multiple: true
+          path: files
+      - name: Check the signature
+        run: |
+          # The owner's key, or phones refuse the app as an update
+          "$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)/apksigner" verify --print-certs files/*.apk > signature.txt
+          grep -q "SHA-256 digest: ec4bf8316be22ed88d2308fa4707e6744dc35456131c05f72500571394f2573f" signature.txt
+      - name: Publish
+        env:
+          # From another branch than main only a draft. A test version until it was tried on a phone, then --latest
+          KIND: ${{ github.ref == 'refs/heads/main' && '--prerelease' || '--draft' }}
+        run: |
+          version="0.1.$GITHUB_RUN_NUMBER"
+          sed "s/VERSION/$version/g" docs/RELEASE.md > text.md
+          gh release create "v$version" files/*.apk --target "$GITHUB_SHA" --title "$APP $version" --notes-file text.md "$KIND"

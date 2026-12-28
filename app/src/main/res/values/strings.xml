@@ -1,0 +1,211 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Phone</string>
+    <string name="back">Back</string>
+    <string name="cancel">Cancel</string>
+    <string name="undo">Undo</string>
+    <string name="menu">Menu</string>
+    <string name="yesterday">Yesterday</string>
+    <string name="hidden_number">Hidden number</string>
+    <string name="conference">Conference</string>
+    <string name="cant_open">No app can open this</string>
+
+    <!-- Becoming the phone app -->
+    <string name="start_text">No access to your calls</string>
+    <string name="make_phone_app">Make this the phone app</string>
+    <string name="only_look">Only look</string>
+    <string name="not_phone_app">This is not your phone app, so calls don\'t arrive here.</string>
+    <string name="change">Change</string>
+    <string name="refused_title">Android didn\'t allow it</string>
+    <string name="refused_text">If Android said that the setting is restricted: open the app info, press the three dots at the top, then \"Allow restricted settings\". After that, try again here.</string>
+    <string name="app_info">App info</string>
+    <string name="no_notifications">Notifications are off. You may not see who is calling.</string>
+    <string name="no_full_screen">Calls can\'t fill the screen while the phone is locked.</string>
+    <string name="turn_on">Turn on</string>
+
+    <!-- Calls and favorites -->
+    <string name="calls">Calls</string>
+    <string name="favorites">Favorites</string>
+    <string name="no_calls">No calls yet</string>
+    <string name="none_of_these">No such calls</string>
+    <string name="no_favorites">No favorites yet</string>
+    <string name="no_favorites_text">Contacts with a star are here. You give the star in your contacts app.</string>
+    <string name="allow_contacts">Allow contacts</string>
+    <string name="contacts_text">With access to your contacts you see names instead of numbers.</string>
+    <string name="dial_pad">Dial pad</string>
+    <string name="search">Search</string>
+    <string name="close_search">Close search</string>
+    <string name="nothing_found">Nothing found</string>
+    <string name="select">Select</string>
+    <string name="filter">Filter</string>
+    <string name="contacts">Contacts</string>
+    <string name="settings">Settings</string>
+    <string name="delete">Delete</string>
+    <string name="details">Details</string>
+    <string name="filter_all">All calls</string>
+    <string name="filter_missed">Missed</string>
+    <string name="filter_incoming">Incoming</string>
+    <string name="filter_outgoing">Outgoing</string>
+    <string name="filter_blocked">Declined and blocked</string>
+    <string name="kind_incoming">Incoming</string>
+    <string name="kind_outgoing">Outgoing</string>
+    <string name="kind_missed">Missed</string>
+    <string name="kind_declined">Declined</string>
+    <string name="kind_blocked">Blocked</string>
+    <string name="kind_elsewhere">Answered on another device</string>
+    <string name="kind_voicemail">Voicemail</string>
+    <plurals name="selected">
+        <item quantity="one">%d selected</item>
+        <item quantity="other">%d selected</item>
+    </plurals>
+    <plurals name="calls_deleted">
+        <item quantity="one">Call deleted</item>
+        <item quantity="other">%d calls deleted</item>
+    </plurals>
+    <string name="delete_failed">Android didn\'t delete the calls. They are still there.</string>
+    <string name="call_failed">The call could not be started</string>
+    <string name="which_number">Which number?</string>
+    <string name="always_number">Always call this number</string>
+
+    <!-- One number -->
+    <string name="call">Call</string>
+    <string name="message">Message</string>
+    <string name="contact">Contact</string>
+    <string name="add_contact">Add to contacts</string>
+    <string name="copy_number">Copy number</string>
+    <string name="block">Block</string>
+    <string name="unblock">Unblock</string>
+    <string name="blocked">Blocked. Calls and messages from this number don\'t reach you.</string>
+    <string name="unblocked">Unblocked</string>
+    <string name="block_failed">Android can\'t block this number</string>
+    <string name="delete_calls">Delete calls</string>
+    <string name="sim_card">SIM card</string>
+    <string name="sim_usual">As set in Android</string>
+    <string name="ask_number">Ask which number</string>
+    <string name="will_ask">You will be asked again</string>
+
+    <!-- Dial pad -->
+    <string name="paste">Paste</string>
+    <string name="nothing_to_paste">There is no number to paste</string>
+    <string name="delete_digit">Delete the last digit</string>
+    <string name="call_with">Call with %s</string>
+    <string name="show_keys">Show keys</string>
+    <string name="hide_keys">Hide keys</string>
+    <string name="flight_mode">Flight mode is on</string>
+    <string name="no_speed">Nothing on key %d yet. You choose it in the settings.</string>
+    <string name="star">Star</string>
+    <string name="pound">Hash</string>
+    <string name="voicemail">Voicemail</string>
+
+    <!-- During a call -->
+    <string name="incoming_call">Incoming call</string>
+    <string name="silent_call">Incoming call, silent</string>
+    <string name="calling">Calling</string>
+    <string name="on_hold">On hold</string>
+    <string name="ongoing_call">On the phone</string>
+    <string name="call_ended">Call ended</string>
+    <string name="call_not_made">The call didn\'t go through</string>
+    <string name="call_with_name">Call with %s</string>
+    <string name="answer">Answer</string>
+    <string name="decline">Decline</string>
+    <string name="hang_up">Hang up</string>
+    <string name="silence">Silence</string>
+    <string name="send_message">Send a message</string>
+    <string name="mute">Mute</string>
+    <string name="speaker">Speaker</string>
+    <string name="sound">Sound</string>
+    <string name="keypad">Keypad</string>
+    <string name="hold">Hold</string>
+    <string name="add_call">Add call</string>
+    <string name="join">Join</string>
+    <string name="swap">Swap</string>
+    <string name="people">People</string>
+    <string name="talk_alone">Talk alone</string>
+    <string name="ear">Phone</string>
+    <string name="headset">Headphones</string>
+    <string name="bluetooth">Bluetooth</string>
+    <string name="other_sound">Another device</string>
+    <string name="which_sim">Which SIM card?</string>
+    <string name="always_sim">Always for this number</string>
+    <string name="send_tones">Send %s?</string>
+    <string name="send_tones_text">The number has a pause. The rest is sent as tones now.</string>
+    <string name="send">Send</string>
+    <string name="call_again">Call again</string>
+    <string name="not_in_contacts">Not in your contacts</string>
+    <string name="on">On</string>
+    <string name="off">Off</string>
+    <string-array name="replies">
+        <item>I can\'t talk now. What is it about?</item>
+        <item>I\'ll call you back.</item>
+        <item>I\'ll be there soon.</item>
+        <item>Please write to me.</item>
+    </string-array>
+
+    <!-- Notifications -->
+    <string name="incoming_calls">Incoming calls</string>
+    <string name="ongoing_calls">During a call</string>
+    <string name="missed_calls">Missed calls</string>
+    <string name="missed_call">Missed call</string>
+    <string name="call_back">Call back</string>
+    <plurals name="missed_calls">
+        <item quantity="one">%d missed call</item>
+        <item quantity="other">%d missed calls</item>
+    </plurals>
+
+    <!-- Settings -->
+    <string name="notifications">Notifications</string>
+    <string name="notifications_note">Missed calls, sound and the lock screen. Opens Android\'s page.</string>
+    <string name="fills_screen">Calls fill the screen</string>
+    <string name="fills_screen_note">Also while you use the phone. Otherwise they come as a notification at the top.</string>
+    <string name="begins_with_speaker">Always begin with the speaker</string>
+    <string name="begins_with_speaker_note">As soon as a call is answered. Not with headphones or in the car.</string>
+    <string name="replies">Messages for declining</string>
+    <string name="replies_note">For \"Send a message\" when somebody calls</string>
+    <string name="reply_label">Message %d</string>
+    <string name="replies_text">They are sent as an SMS. An empty one is left out. If all are empty, those of the app come back.</string>
+    <string name="sim_cards">SIM cards</string>
+    <string name="sim_cards_note">Which one calls. Opens Android\'s page.</string>
+    <string name="who_rings">Who may ring</string>
+    <string name="blocked_numbers">Blocked numbers</string>
+    <string name="blocked_note">The list of the phone. Your SMS app uses it too.</string>
+    <string name="silence_hidden">Silence hidden numbers</string>
+    <string name="silence_hidden_note">They don\'t ring. You find them under missed calls.</string>
+    <string name="silence_unknown">Silence unknown callers</string>
+    <string name="silence_unknown_note">Who is not in your contacts and was never called by you doesn\'t ring. A second try within 15 minutes does.</string>
+    <string name="needs_contacts">Without access to your contacts everybody rings.</string>
+    <string name="needs_role">Make this the phone app first</string>
+    <string name="speed_dial">Speed dial</string>
+    <string name="speed_note">Hold a key from 2 to 9 to call</string>
+    <string name="speed_key">Key %d</string>
+    <string name="speed_empty">Nobody</string>
+    <string name="number">Number</string>
+    <string name="name_or_number">Name or number</string>
+    <string name="key_sounds">Sounds of the keys</string>
+    <string name="look">Look</string>
+    <string name="light_theme">Light theme</string>
+    <string name="files">Files</string>
+    <string name="export_calls">Export calls</string>
+    <string name="export_note">Everyone who has the file can read it.</string>
+    <string name="import_calls">Import calls</string>
+    <string name="import_note">From this app or Fossify Phone. Calls that are here already are not added twice.</string>
+    <string name="file_busy">A file is being read or written</string>
+    <plurals name="exported">
+        <item quantity="one">%d call saved</item>
+        <item quantity="other">%d calls saved</item>
+    </plurals>
+    <plurals name="imported">
+        <item quantity="one">%d call added</item>
+        <item quantity="other">%d calls added</item>
+    </plurals>
+    <string name="imported_known">%d were here already</string>
+    <string name="export_failed">The calls could not be saved</string>
+    <string name="import_failed">This file could not be read, or not all calls were added. What was here before is still here.</string>
+    <string name="about">About</string>
+    <string name="updates">Check for updates</string>
+    <string name="updates_note">Running version %s. Tap to see the latest release.</string>
+    <string name="no_browser">No browser found. The address is %s</string>
+    <string name="licences">Licences</string>
+    <string name="licences_note">AGPL-3.0. Free software, without any warranty.</string>
+    <string name="github">Source code on GitHub</string>
+    <string name="licences_text">Phone is free software under the GNU Affero General Public License, version 3. You may use, change and share it under the same licence. It comes without any warranty. The full text is with the source code on GitHub.\n\nFossify Phone, GNU General Public License, version 3. How two calls are ordered and how its files are read follows it. github.com/FossifyOrg/Phone. The text of that licence is in docs/GPL-3.0.txt.\n\nThe font Montserrat, SIL Open Font License 1.1. Copyright 2011 The Montserrat Project Authors. The text of that licence is in docs/OFL.txt.\n\nThe icons for calling, mute and speaker are from Feather, MIT licence. Copyright 2013 to 2023 Cole Bemis.\n\nThe mark of GitHub is from Octicons, MIT licence. Copyright GitHub Inc.\n\nJetpack Compose, AndroidX and Kotlin, Apache License 2.0. Copyright The Android Open Source Project and JetBrains.</string>
+</resources>

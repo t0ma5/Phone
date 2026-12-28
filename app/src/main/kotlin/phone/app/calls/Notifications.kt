@@ -1,0 +1,202 @@
+// The notification of a call, and the one of missed calls
+package phone.app.calls
+
+import android.Manifest.permission.POST_NOTIFICATIONS
+import android.annotation.SuppressLint
+import android.app.Notification
+import android.app.NotificationChannel
+import android.app.NotificationManager
+import android.app.PendingIntent
+import android.app.Service
+import android.content.Context
+import android.content.Intent
+import android.content.pm.PackageManager.PERMISSION_GRANTED
+import android.content.pm.ServiceInfo
+import android.net.Uri
+import android.os.Build
+import android.util.Log
+import androidx.core.app.NotificationCompat
+import androidx.core.app.NotificationManagerCompat
+import androidx.core.app.Person
+import androidx.core.app.ServiceCompat
+import phone.app.CallActivity
+import phone.app.MainActivity
+import phone.app.PhoneApp
+import phone.app.R
+
+private const val INCOMING = "incoming"
+private const val ONGOING = "ongoing"
+private const val MISSED = "missed"
+private const val CALL_ID = 1
+private const val MISSED_ID = 2
+
+class Notifications(private val app: PhoneApp) {
+    private val manager = NotificationManagerCompat.from(app)
+
+    // What is shown right now, so it isn't built again when only something else changed
+    private var shown: List<Any?>? = null
+
+    init {
+        app.getSystemService(NotificationManager::class.java).createNotificationChannels(
+            listOf(
+                // Android rings, so these make no sound of their own
+                channel(INCOMING, R.string.incoming_calls, NotificationManager.IMPORTANCE_HIGH, isQuiet = true),
+                channel(ONGOING, R.string.ongoing_calls, NotificationManager.IMPORTANCE_DEFAULT, isQuiet = true),
+                channel(MISSED, R.string.missed_calls, NotificationManager.IMPORTANCE_DEFAULT, isQuiet = false),
+            ),
+        )
+    }
+
+    private fun channel(id: String, name: Int, importance: Int, isQuiet: Boolean) = NotificationChannel(id, app.getString(name), importance).apply {
+        if (isQuiet) {
+            setSound(null, null)
+            enableVibration(false)
+            setShowBadge(false)
+        }
+    }
+
+    val canShow get() = Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU || app.checkSelfPermission(POST_NOTIFICATIONS) == PERMISSION_GRANTED
+
+    // Android 14 and up can take this away
+    val canFillScreen get() = Build.VERSION.SDK_INT < Build.VERSION_CODES.UPSIDE_DOWN_CAKE || app.getSystemService(NotificationManager::class.java).canUseFullScreenIntent()
+
+    fun callsAreOver(service: Service) {
+        shown = null
+        ServiceCompat.stopForeground(service, ServiceCompat.STOP_FOREGROUND_REMOVE)
+        manager.cancel(CALL_ID)
+    }
+
+    // The user swiped it away, which newer versions of Android don't allow
+    fun showAgain() {
+        shown = null
+        app.calls.onChange()
+    }
+
+    fun show(service: Service, calls: Calls) {
+        val info = calls.picked.main
+        if (info == null) {
+            callsAreOver(service)
+            return
+        }
+        // The number is shown at once, the name as soon as it is there
+        val name = nameOf(info)
+        val now = listOf(info.id, info.phase, info.since, info.isQuiet, name)
+        if (now == shown) return
+        shown = now
+        try {
+            // In the foreground: Android doesn't stop the app then, and wants it for this kind of notification
+            val type = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) ServiceInfo.FOREGROUND_SERVICE_TYPE_PHONE_CALL else 0
+            ServiceCompat.startForeground(service, CALL_ID, build(info, name, isInForeground = true), type)
+        } catch (e: RuntimeException) {
+            Log.e("Phone", "Not in the foreground", e)
+            try {
+                post(CALL_ID, build(info, name, isInForeground = false))
+            } catch (e: RuntimeException) {
+                Log.e("Phone", "No notification of the call", e)
+                shown = null
+            }
+        }
+    }
+
+    private fun nameOf(info: Info): String = when {
+        info.isConference -> app.getString(R.string.conference)
+        info.isVoicemail -> app.getString(R.string.voicemail)
+        info.number.isEmpty() -> app.getString(R.string.hidden_number)
+        else -> try {
+            app.contacts.load(listOf(info.number)) { app.calls.onChange() }
+            app.contacts.name(info.number)
+        } catch (e: RuntimeException) {
+            Log.w("Phone", "No name", e)
+            info.number
+        }
+    }
+
+    private fun build(info: Info, name: String, isInForeground: Boolean): Notification {
+        val isRinging = info.phase == Phase.RINGING
+        // Also after "Silence" or the volume key: the buttons stay at the top of the screen
+        val isLoud = isRinging && !info.isQuiet
+        val page = PendingIntent.getActivity(app, 0, page(app), PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
+        val end = button(ButtonReceiver.END, info.id)
+        val person = Person.Builder().setName(name.ifBlank { app.getString(R.string.hidden_number) }).setImportant(true).build()
+        val builder = NotificationCompat.Builder(app, if (isLoud) INCOMING else ONGOING)
+            .setSmallIcon(R.drawable.ic_call)
+            .setContentTitle(name)
+            .setContentText(app.getString(textOf(info)))
+            .setContentIntent(page)
+            .setDeleteIntent(button(ButtonReceiver.AGAIN, info.id))
+            .setCategory(NotificationCompat.CATEGORY_CALL)
+            .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
+            .setPriority(if (isLoud) NotificationCompat.PRIORITY_MAX else NotificationCompat.PRIORITY_DEFAULT)
+            .setForegroundServiceBehavior(NotificationCompat.FOREGROUND_SERVICE_IMMEDIATE)
+            .setOngoing(true)
+            .setSilent(!isLoud)
+        if (info.phase == Phase.ACTIVE && info.since > 0) builder.setWhen(info.since).setShowWhen(true).setUsesChronometer(true)
+        if (isLoud) builder.setFullScreenIntent(page, true)
+        // Android refuses this look without the foreground, unless it may fill the screen
+        if (isInForeground || isLoud) {
+            // Answering opens the page too, and only an activity may do that from a notification
+            val answer = PendingIntent.getActivity(app, info.id, page(app).setAction(CallActivity.ANSWER).putExtra(ButtonReceiver.ID, info.id), PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
+            builder.setStyle(if (isRinging) NotificationCompat.CallStyle.forIncomingCall(person, end, answer) else NotificationCompat.CallStyle.forOngoingCall(person, end))
+        } else {
+            builder.addAction(0, app.getString(if (isRinging) R.string.decline else R.string.hang_up), end)
+        }
+        return builder.build()
+    }
+
+    private fun textOf(info: Info) = when (info.phase) {
+        Phase.RINGING -> R.string.incoming_call
+        Phase.CHOOSING_SIM -> R.string.which_sim
+        Phase.DIALING -> R.string.calling
+        Phase.HELD -> R.string.on_hold
+        Phase.ENDING, Phase.ENDED -> R.string.call_ended
+        Phase.ACTIVE -> R.string.ongoing_call
+    }
+
+    private fun page(context: Context) = Intent(context, CallActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_NO_USER_ACTION)
+
+    private fun button(name: String, id: Int) = PendingIntent.getBroadcast(
+        app, id, Intent(name, null, app, ButtonReceiver::class.java).putExtra(ButtonReceiver.ID, id), PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+    )
+
+    // numbers: the newest first, empty = hidden. Looks for names: not on the main thread.
+    fun missed(numbers: List<String>, date: Long) {
+        if (numbers.isEmpty()) {
+            manager.cancel(MISSED_ID)
+            return
+        }
+        fun nameOf(number: String) = if (number.isEmpty()) app.getString(R.string.hidden_number) else app.contacts.nameNow(number) ?: app.numbers.pretty(number)
+        val open = Intent(app, MainActivity::class.java).setAction(Intent.ACTION_VIEW).setType("vnd.android.cursor.dir/calls").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)
+        val builder = NotificationCompat.Builder(app, MISSED)
+            .setSmallIcon(R.drawable.ic_call)
+            .setContentIntent(PendingIntent.getActivity(app, 0, open, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE))
+            .setDeleteIntent(button(ButtonReceiver.SEEN, 0))
+            .setCategory(NotificationCompat.CATEGORY_MISSED_CALL)
+            .setAutoCancel(true)
+            .setWhen(date)
+            .setShowWhen(true)
+        val people = numbers.distinctBy { app.numbers.key(it) }
+        if (numbers.size == 1) {
+            builder.setContentTitle(nameOf(numbers.first())).setContentText(app.getString(R.string.missed_call))
+        } else {
+            builder.setContentTitle(app.resources.getQuantityString(R.plurals.missed_calls, numbers.size, numbers.size)).setContentText(people.take(5).joinToString { nameOf(it) })
+        }
+        // From one person only: otherwise nobody knows who would be called
+        val number = people.singleOrNull().orEmpty()
+        if (number.isNotEmpty()) {
+            val call = Intent(ButtonReceiver.CALL, Uri.fromParts("tel", number, null), app, ButtonReceiver::class.java)
+            val write = Intent(Intent.ACTION_SENDTO, Uri.fromParts("smsto", number, null)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            val flags = PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+            // Not for anybody who finds the phone: Android asks for the PIN first. Android 11 can't, so there it only fills in the number.
+            val back = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) PendingIntent.getBroadcast(app, 0, call, flags)
+            else PendingIntent.getActivity(app, 0, Intent(Intent.ACTION_DIAL, Uri.fromParts("tel", number, null), app, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK), flags)
+            builder.addAction(NotificationCompat.Action.Builder(0, app.getString(R.string.call_back), back).setAuthenticationRequired(true).build())
+            builder.addAction(0, app.getString(R.string.message), PendingIntent.getActivity(app, 0, write, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE))
+        }
+        post(MISSED_ID, builder.build())
+    }
+
+    @SuppressLint("MissingPermission")
+    private fun post(id: Int, notification: Notification) {
+        if (canShow) manager.notify(id, notification)
+    }
+}
