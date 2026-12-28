@@ -1,6 +1,7 @@
 package phone.app
 
 import android.app.AlarmManager
+import android.app.Notification
 import android.app.NotificationManager
 import android.content.Intent
 import android.net.Uri
@@ -179,6 +180,16 @@ class DataTest {
         assertNull(shadowOf(app.getSystemService(AlarmManager::class.java)).peekNextScheduledAlarm())
     }
 
+    private fun waitForNotification(): Notification {
+        val manager = shadowOf(app.getSystemService(NotificationManager::class.java))
+        val end = System.currentTimeMillis() + 20_000
+        while (manager.allNotifications.isEmpty() && System.currentTimeMillis() < end) {
+            Thread.sleep(20)
+            shadowOf(Looper.getMainLooper()).idle()
+        }
+        return manager.allNotifications.single()
+    }
+
     @Test
     fun `a reminder waits while notifications are off`() {
         val manager = shadowOf(app.getSystemService(NotificationManager::class.java))
@@ -189,6 +200,8 @@ class DataTest {
         manager.setNotificationsEnabled(true)
         ReminderReceiver().onReceive(app, Intent())
         assertEquals(0, app.reminders.all.size)
+        // Not only a check: work that goes on would reach into the next test
+        assertEquals("Anna Maria", waitForNotification().extras.getString("android.title"))
     }
 
     @Test
@@ -201,13 +214,7 @@ class DataTest {
     fun `the notification of a reminder`() {
         app.reminders.set(ANNA, System.currentTimeMillis() - 1)
         ReminderReceiver().onReceive(app, Intent())
-        val manager = shadowOf(app.getSystemService(NotificationManager::class.java))
-        val end = System.currentTimeMillis() + 20_000
-        while (manager.allNotifications.isEmpty() && System.currentTimeMillis() < end) {
-            Thread.sleep(20)
-            shadowOf(Looper.getMainLooper()).idle()
-        }
-        val notification = manager.allNotifications.single()
+        val notification = waitForNotification()
         assertEquals("Anna Maria", notification.extras.getString("android.title"))
         assertEquals(listOf("Call back", "In 1 hour"), notification.actions.map { it.title.toString() })
         assertTrue(app.reminders.all.isEmpty())

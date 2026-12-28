@@ -206,7 +206,7 @@
     <string name="number">Number</string>
     <string name="name_or_number">Name or number</string>
     <string name="asks_first">Ask before calling</string>
-    <string name="asks_first_note">When you tap somebody in a list. Not on the dial pad.</string>
+    <string name="asks_first_note">When you tap somebody in a list. The call button calls at once.</string>
     <string name="call_question">Call %s?</string>
     <string name="key_sounds">Sounds of the keys</string>
     <string name="look">Look</string>
