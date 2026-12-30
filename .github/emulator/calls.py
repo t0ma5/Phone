@@ -377,10 +377,20 @@ def locked_page():
     answer_locked("locked-page", press)
 
 
-# Android can show the notification above the page. It must not ask for the PIN.
+# Android can show the notification above the page, or it is pulled down. It must not ask for the PIN.
 @test("Locked and dark: the button in the notification")
 def locked_notification():
-    answer_locked("locked-notification", lambda: tap_in_notification("Answer"))
+    def press():
+        try:
+            tap_in_notification("Answer", 5)
+        except Impossible:
+            shell("cmd statusbar expand-notifications")
+            time.sleep(2)
+            picture("locked-shade")
+            tap_in_notification("Answer")
+        wait_state(TALKING)
+        shell("cmd statusbar collapse")
+    answer_locked("locked-notification", press)
 
 
 @test("A second call, dialed: hold and swap")
