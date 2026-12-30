@@ -123,6 +123,7 @@ class CallsTest {
         val calls = Calls().also {
             it.mixer = mixer
             it.clock = { now }
+            it.ticks = { now }
             it.later = { what -> waiting += what }
         }
 
@@ -136,9 +137,27 @@ class CallsTest {
         assertTrue(test.mixer.muted.isEmpty())
         test.answer()
         assertEquals(listOf(false), test.mixer.muted)
+        // Android tells the same again before it has done it
+        test.calls.changed()
         test.calls.heard(Sound(isMuted = true))
+        assertEquals(listOf(false), test.mixer.muted)
+        test.now += 1000
+        test.calls.heard(Sound(isMuted = true))
+        test.now += 1000
         test.calls.heard(Sound(isMuted = true))
         assertEquals(listOf(false, false), test.mixer.muted)
+    }
+
+    @Test
+    fun `also when it is muted as soon as it is dialed`() {
+        val test = Beginning()
+        val dialed = FakeLine(Info(1, Phase.DIALING), test.calls)
+        test.calls.add(dialed)
+        test.calls.heard(Sound(isMuted = true))
+        test.now += 20_000
+        dialed.info = dialed.info.copy(since = test.now)
+        dialed.resume()
+        assertEquals(listOf(false), test.mixer.muted)
     }
 
     @Test
@@ -172,6 +191,21 @@ class CallsTest {
         later.now += 5000
         later.calls.heard(Sound(isMuted = true))
         assertTrue(later.mixer.muted.isEmpty())
+        // On a watch, while it rings on the other side
+        val watch = Beginning()
+        val dialed = FakeLine(Info(1, Phase.DIALING), watch.calls)
+        watch.calls.add(dialed)
+        watch.now += 5000
+        watch.calls.heard(Sound(isMuted = true))
+        dialed.info = dialed.info.copy(since = watch.now)
+        dialed.resume()
+        assertTrue(watch.mixer.muted.isEmpty())
+        // The app was started again while another call is on hold
+        val held = Beginning()
+        held.calls.heard(Sound(isMuted = true))
+        held.calls.add(FakeLine(Info(2, Phase.HELD, since = NOW - MINUTE), held.calls))
+        held.answer()
+        assertTrue(held.mixer.muted.isEmpty())
         // The app was started again during the call
         val again = Beginning()
         again.calls.heard(Sound(isMuted = true))
@@ -195,7 +229,9 @@ class CallsTest {
         assertEquals(1, answered)
         calls.add(FakeLine(Info(2, Phase.RINGING, isIncoming = true), calls))
         calls.answer(2)
-        calls.add(FakeLine(Info(3, Phase.ACTIVE, isConference = true), calls))
+        val conference = FakeLine(Info(3, Phase.DIALING, isConference = true), calls)
+        calls.add(conference)
+        conference.resume()
         assertEquals(1, answered)
     }
 

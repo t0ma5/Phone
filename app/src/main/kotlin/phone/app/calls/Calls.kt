@@ -2,6 +2,7 @@
 // never keep somebody from answering.
 package phone.app.calls
 
+import android.os.SystemClock
 import android.telecom.PhoneAccountHandle
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -41,6 +42,9 @@ interface Mixer {
 // How long a call counts as just begun
 private const val START = 3_000L
 
+// Android tells one change in several pieces. The next try waits until it has dealt with the one before.
+private const val PAUSE = 500L
+
 // Shown for a moment after the call
 class Ended(val info: Info)
 
@@ -68,6 +72,12 @@ class Calls {
     var later: (() -> Unit) -> Unit = {}
     var clock: () -> Long = System::currentTimeMillis
 
+    // Goes on evenly, also when somebody changes the time of the phone
+    var ticks: () -> Long = SystemClock::elapsedRealtime
+
+    // Opens the page of the call
+    var showPage: () -> Unit = {}
+
     // Made silent here. Android has no place to ask for it.
     private val silenced = HashSet<Int>()
 
@@ -78,7 +88,9 @@ class Calls {
     // Some phones of OnePlus begin a call with the microphone off, although nobody asked for it. How often it may still be turned on.
     private var unmutes = 0
     private var begunAt = 0L
-    private var wasMutePressed = false
+    private var triedAt = 0L
+    private var dialedAt = 0L
+    private var wantsMute = false
 
     val picked get() = pick(all)
     val isOnPhone get() = picked.main != null
@@ -109,14 +121,16 @@ class Calls {
     fun changed() {
         val dialed = all.filter { it.phase == Phase.DIALING && !it.isIncoming && !it.isConference }.map { it.id }
         all = lines.values.map { it.info }.map { if (it.id in silenced) it.copy(isSilent = true) else it }
+        if (dialedAt == 0L && all.any { it.phase == Phase.DIALING }) dialedAt = ticks()
         val active = all.firstOrNull { it.phase == Phase.ACTIVE }
         if (!hasBegun && active != null) {
             hasBegun = true
             wantsSpeaker = beginsWithSpeaker()
-            begunAt = clock()
+            begunAt = ticks()
             // Not if the app was started again in the middle of a call: it may have been muted by hand before
-            if (!wasMutePressed && active.since > 0 && begunAt - active.since < START) {
+            if (!wantsMute && active.since > 0 && clock() - active.since in -START..START && all.none { it.phase == Phase.HELD }) {
                 unmutes = 2
+                triedAt = begunAt - PAUSE
                 later(::unmute)
             }
         }
@@ -127,6 +141,8 @@ class Calls {
     }
 
     fun heard(next: Sound) {
+        // Muted from a watch or in the car, while it rings on the other side. At the very beginning it is the mistake of the phone.
+        if (next.isMuted && !sound.isMuted && !hasBegun && dialedAt != 0L && ticks() - dialedAt > START) wantsMute = true
         sound = next
         beginWithSpeaker()
         unmute()
@@ -144,17 +160,19 @@ class Calls {
     // Only right after the beginning, and never after "Mute" was pressed: nobody may be heard who doesn't want to be
     private fun unmute() {
         if (unmutes == 0) return
-        if (clock() - begunAt !in 0..START) {
+        val now = ticks()
+        if (now - begunAt > START) {
             unmutes = 0
             return
         }
-        if (!sound.isMuted && mixer?.isMicrophoneOff != true) return
+        if (now - triedAt < PAUSE || (!sound.isMuted && mixer?.isMicrophoneOff != true)) return
         unmutes--
+        triedAt = now
         mixer?.mute(false)
     }
 
     fun mute(on: Boolean) {
-        wasMutePressed = true
+        wantsMute = true
         unmutes = 0
         mixer?.mute(on)
     }
@@ -212,6 +230,7 @@ class Calls {
         lines.clear()
         silenced.clear()
         mixer = null
+        showPage = {}
         all = emptyList()
         sound = Sound()
         forgetBeginning()
@@ -221,6 +240,7 @@ class Calls {
         hasBegun = false
         wantsSpeaker = false
         unmutes = 0
-        wasMutePressed = false
+        dialedAt = 0
+        wantsMute = false
     }
 }

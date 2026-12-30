@@ -7,10 +7,11 @@ A step is done when its tests are green. Steps 1 and 2 are only done when they w
 on GitHub, before the owner says so.
 
 **28 December 2026:** all seven steps and the four features below are written. It builds on GitHub, the tests are green, and it starts on the OnePlus 13R. Simulated
-calls work in an emulator, see "Tests". Nobody has made a real call with it yet, so steps 1 and 2 are not done. Fable has read all of the code twice, and what it found was checked and put right, except this:
+calls work in an emulator, see "Tests". Nobody has made a real call with it yet, so steps 1 and 2 are not done. Fable has read all of the code, each part once, and what it found was checked and put right, except this:
 
 - If a very long row of calls with one number is not read to its end yet, deleting it leaves the older ones.
 - The notification of a reminder stays if they have talked while it was already showing.
+- A note for a number without a country code is not found while a SIM card of another country is in the phone.
 - Series of numbers without + only work in countries where numbers begin with 0, or without anything before them. Elsewhere it asks for the +.
 
 ## Decided by the owner, 28 December 2026
@@ -227,6 +228,21 @@ Chosen by the owner from a list of ideas.
 - **Series of numbers** don't ring, also not at a second try, unlike unknown callers: spam tries twice. Contacts, numbers that were called before, and everybody for a day after an
   emergency call ring. "020 3" gets the country code of the SIM. A whole country can't be chosen. When in doubt it rings.
 
+## Added on 31 December 2026
+
+After looking at [Goodwy's Dialer](https://github.com/Goodwy/Dialer) (8.3.0, also based on Fossify Phone), its code and its reported mistakes. Only ideas were taken, no code.
+
+- **A call never begins muted.** Its code has a workaround that names the OnePlus 13R with Android 16 (issues 175 and 186 there). Android tells phone apps when the microphone is off, but
+  not who did it. So `Calls.unmute` turns it on, at most twice, in the first 3 seconds after the first call was answered. Not if "Mute" was pressed, not if it was muted later while it
+  rang on the other side (from a watch or a car), not if the app was started again during a call. What is left: muting with something else than this app in those first seconds is undone.
+- **Vibrate when they answer**, off at first, only for dialed calls. Needs `VIBRATE`.
+- **Notes for numbers**, in the settings of the app. On the page of the number, on the page of the call and in the notification while it rings. On a locked phone too, by choice: that is when
+  they are needed, and the box says so. Not in the exported file, which is Android's list of calls.
+- **After a restart, before the PIN**: left to the phone app that came with the phone. Android starts it if it doesn't find this one (`InCallController`). An app that can start that early
+  can't read its settings or the contacts, and Goodwy's Dialer crashed there with each call (issue 135).
+
+Not taken: themes, fonts, swipes, sizes of buttons, timers, messengers, a flashing light. Its "Busy" is shown for each call that didn't go through. Here it is what the phone company says.
+
 Not added: a daily backup of the calls and searching by company (maybe later), deleting old calls by itself, SMS after a missed call, themes.
 
 ## Technology
@@ -253,11 +269,11 @@ Not added: a daily backup of the calls and searching by company (maybe later), d
 ## Tests
 
 - Robolectric with a pretend history and pretend calls. Screenshots in dark and light, at normal and largest font, 360 dp wide.
-- **Simulated calls in an emulator** with Android 16, on GitHub: workflow "Calls in an emulator", `.github/emulator/calls.py`. Only when started by hand, about ten minutes, and
+- **Simulated calls in an emulator** with Android 16, on GitHub: workflow "Calls in an emulator", `.github/emulator/calls.py`. Only when started by hand, two halves at the same time, and
   apart from the builds, so it can't stop a release. It takes the APK of the latest release, or of a run of the workflow "Android" (its number is in the address):
   `gh workflow run emulator.yml -R t0ma5/Phone --ref main -f run=NUMBER`. The result is on the page of the run, with pictures.
   - It tries: decline and answer in the notification, on the page, and on a locked phone with a PIN. Mute, hanging up on both sides, two calls with hold and swap, calling, a missed
-    call, a reminder after a restart, unknown callers and their second try.
+    call, a reminder after a restart, unknown callers and their second try, a note, the vibration, and a call after a restart before the PIN.
   - It can't: sound, the speaker (it has only that one), Bluetooth, what OnePlus changes, and a second call that comes in, because its radio doesn't pass that on.
   - Its radio sometimes drops all calls the moment one is answered or two are swapped. The test sees that in the log and tries again.
   - It found on its first day that "Answer" in the notification asked for the PIN on a locked phone.
@@ -276,6 +292,7 @@ Not added: a daily backup of the calls and searching by company (maybe later), d
 
 | What | Issue |
 |---|---|
+| "Mute" is lit at the start of a call, though nobody pressed it. The app turns it off again. Does the other side hear you? | Goodwy 175, 186 |
 | "Mute" is off at the start of a call. Press it: the other side hears nothing. Press again: they hear you | 56, 302 |
 | The speaker switches at once, and turning it on doesn't light up "Mute" | 906, 302 |
 | The other side hears you without the speaker, too | 56 |

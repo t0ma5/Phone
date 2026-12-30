@@ -19,7 +19,11 @@ class ButtonReceiver : BroadcastReceiver() {
         val app = context.applicationContext as PhoneApp
         when (intent.action) {
             END -> app.calls.end(intent.getIntExtra(ID, 0))
-            ANSWER -> app.calls.answer(intent.getIntExtra(ID, 0))
+            ANSWER -> {
+                app.calls.answer(intent.getIntExtra(ID, 0))
+                // It is open already, except for a silent call. Then Android may refuse, and the notification leads there.
+                app.calls.showPage()
+            }
             AGAIN -> app.notifications.showAgain()
             MUTE -> app.calls.mute(!app.calls.sound.isMuted)
             SPEAKER -> app.calls.turnSpeaker()

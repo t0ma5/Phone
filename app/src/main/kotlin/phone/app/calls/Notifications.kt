@@ -86,7 +86,7 @@ class Notifications(private val app: PhoneApp) {
         }
         // The number is shown at once, the name as soon as it is there
         val name = nameOf(info)
-        val now = listOf(info.id, info.phase, info.since, info.isQuiet, name) + if (hasSoundButtons(info)) listOf(calls.sound.isMuted, calls.sound.now?.kind, canTurnSpeaker(calls.sound)) else emptyList()
+        val now = listOf(info.id, info.phase, info.since, info.isQuiet, name) + if (hasSoundButtons(info)) listOf(calls.sound.isMuted, calls.sound.now?.kind, canTurnSpeaker(calls.sound)) else listOf(info.phase == Phase.RINGING && isLocked(app))
         if (now == shown) return
         shown = now
         try {
@@ -143,7 +143,7 @@ class Notifications(private val app: PhoneApp) {
         // Android refuses this look without the foreground, unless it may fill the screen
         if (isInForeground || isLoud) {
             // Answering opens the page too, and only an activity may do that from a notification.
-            // On a locked phone Android asks for the PIN before an activity, while it rings. The page is open already then.
+            // On a locked phone Android asks for the PIN before an activity, while it rings.
             val answer = if (isLocked(app)) button(ButtonReceiver.ANSWER, info.id) else PendingIntent.getActivity(app, info.id, page(app).setAction(CallActivity.ANSWER).putExtra(ButtonReceiver.ID, info.id), PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
             builder.setStyle(if (isRinging) NotificationCompat.CallStyle.forIncomingCall(person, end, answer) else NotificationCompat.CallStyle.forOngoingCall(person, end))
         } else {

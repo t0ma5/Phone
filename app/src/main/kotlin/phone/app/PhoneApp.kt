@@ -2,6 +2,7 @@ package phone.app
 
 import android.app.Application
 import android.app.role.RoleManager
+import android.media.AudioAttributes
 import android.os.Build
 import android.os.VibrationAttributes
 import android.os.VibrationEffect
@@ -59,7 +60,10 @@ class PhoneApp : Application() {
             val vibrator = getSystemService(Vibrator::class.java) ?: return
             val effect = VibrationEffect.createOneShot(80, VibrationEffect.DEFAULT_AMPLITUDE)
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) vibrator.vibrate(effect, VibrationAttributes.createForUsage(VibrationAttributes.USAGE_COMMUNICATION_REQUEST))
-            else vibrator.vibrate(effect)
+            else {
+                @Suppress("DEPRECATION")
+                vibrator.vibrate(effect, AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_VOICE_COMMUNICATION_SIGNALLING).build())
+            }
         } catch (e: RuntimeException) {
             Log.w("Phone", "No vibration", e)
         }

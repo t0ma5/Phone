@@ -2,7 +2,7 @@
 
 Minimalist phone app with privacy in mind, for Android 11+ on phones with arm64. No internet permission, no Google Play services, no ads, no tracking.
 
-**[Download the test version](https://github.com/t0ma5/Phone/releases)**, about 3 MB. Open the APK on the phone to install it. It starts on a real phone, and simulated calls work, but nobody has made a real call with it yet. Keep your old phone app, so you can change back at any time.
+**[Download the test version](https://github.com/t0ma5/Phone/releases)**, about 3 MB. Open the APK on the phone to install it. It starts on a real phone, and simulated calls work, but nobody has made a real call with it yet. Keep the phone app that came with the phone, and don't turn it off: you can change back at any time, and it takes the calls after a restart, until you have typed your PIN once.
 
 ![Three phones: an incoming call with a red button "Decline" and a green button "Answer", the page during a call, and the list of all calls](docs/pictures/calls.png)
 
@@ -15,6 +15,7 @@ Minimalist phone app with privacy in mind, for Android 11+ on phones with arm64.
 - **Answer**: two large buttons, "Decline" and "Answer". "Silence" stops the ringing without declining, and the caller doesn't notice. "Send a message" declines with an SMS that you can write yourself in the settings.
 - **During a call**: mute, speaker, Bluetooth, keypad, hold, a second call, swap, conference. "Mute" and "Speaker" are in the notification too. The screen goes dark at the ear. A row at the top of the app always leads back to the call.
 - **Remind me**: instead of answering, after a missed call, or for any number: in 1 hour, this evening or tomorrow morning. Then a notification comes with "Call back". If you have talked by then, it doesn't.
+- **Notes**: write down something about a number, such as "Plumber, call after 5". You see it when they call, also while the phone is locked.
 - **Calls**: calls in a row with one person are one, with the kind of call and which of their numbers it was. A tap calls, or asks first if you turn that on. Filter by missed, incoming, outgoing, declined and blocked.
 - **One person**: all calls with date and length, "Message", "Contact" or "Add to contacts", copy the number, block it.
 - **Delete with undo** for 5 seconds. After that a call is gone for good.
@@ -25,6 +26,7 @@ Minimalist phone app with privacy in mind, for Android 11+ on phones with arm64.
 - **Who may ring**: blocked numbers, hidden numbers, unknown callers and whole series of numbers, see below.
 - **After a call with an unknown number**: "Call again", "Add to contacts" or "Block", for 5 seconds. Not while the phone is locked.
 - **Always begin with the speaker**, if you turn it on. Not with headphones or in the car.
+- **Vibrate when they answer**, if you turn it on. So you know when to put the phone to your ear.
 - **Export and import** the list of calls as a file. It reads the files of Fossify Phone too. Calls that are here already are not added twice.
 - **Dark and light**. During a call it is always dark.
 
@@ -64,6 +66,9 @@ You can change back at any time: Settings, Apps, Default apps.
 
 ## Good to know
 
+- **After a restart**, Android starts no app that was installed later until you have typed your PIN once. Calls before that are taken by the phone app that came with the phone. So don't turn that one off.
+- Some OnePlus phones begin a call with the microphone off, although nobody pressed "Mute". This app then turns it on, only in the first 3 seconds and never after you pressed "Mute". Look at "Mute" if somebody doesn't hear you, or if you don't want to be heard.
+- Notes stay on this phone. They are not in the exported file, and gone if you remove the app.
 - The list of calls is Android's own. Changing to this app or away from it loses nothing. What you delete here is gone in other phone apps as well.
 - A reminder usually comes within ten minutes of its time. If the phone lies still for long, it can be up to 45 minutes late. If you stop the app in Android's settings, reminders come only after you open it again.
 - Exported files are not encrypted. Everyone who has the file can read it.
@@ -78,6 +83,7 @@ You can change back at any time: Settings, Apps, Default apps.
 | Call list | To show, delete and import calls |
 | Contacts | Names instead of numbers. Only reading |
 | Notifications, full screen | To show who is calling, also while the phone is locked |
+| Vibrate | When the other side answers, if you turn that on |
 | Start after a reboot | Android forgets the reminders when the phone is turned off |
 
 It doesn't ask for the internet, the microphone, your location or your files. During a call the microphone belongs to Android.

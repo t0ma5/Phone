@@ -57,7 +57,10 @@ fun NoteBox(app: PhoneApp, number: String, onClose: () -> Unit, onSave: (String)
     var text by rememberSaveable { mutableStateOf(app.noteOf(number)) }
     Question(stringResource(R.string.note), nameOf(app, number), stringResource(R.string.save), onClose, { onSave(text.trim()) }) {
         LineField(
-            text, { text = it.take(LONGEST_NOTE) }, stringResource(R.string.note_label),
+            text,
+            // Not in the middle of an emoji
+            { typed -> text = typed.take(LONGEST_NOTE).let { if (it.lastOrNull()?.isHighSurrogate() == true) it.dropLast(1) else it } },
+            stringResource(R.string.note_label),
             keyboard = KeyboardOptions(KeyboardCapitalization.Sentences, imeAction = ImeAction.Done), onDone = { onSave(text.trim()) },
         )
     }

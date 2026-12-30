@@ -45,6 +45,7 @@ class PhoneService : InCallService(), Mixer {
         super.onCreate()
         app.calls.mixer = this
         app.calls.onChange = ::update
+        app.calls.showPage = ::openPage
     }
 
     override fun onDestroy() {

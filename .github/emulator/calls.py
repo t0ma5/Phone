@@ -135,6 +135,26 @@ def biggest(text):
     return max(size(node) for node in found)
 
 
+# The button in the notification, not the one on the page below it
+def tap_in_notification(text, seconds=15):
+    end = time.time() + seconds
+    while time.time() < end:
+        for node in nodes():
+            if node.get("package") == "com.android.systemui" and any(text.lower() in has for has in words(node)):
+                left, top, right, bottom = map(int, re.findall("[0-9]+", node.get("bounds")))
+                shell(f"input tap {(left + right) // 2} {(top + bottom) // 2}")
+                return
+    raise Impossible(f'Android shows no notification with "{text}" here')
+
+
+# Only counts if the screen could be read
+def is_gone(text, part=False):
+    for _ in range(5):
+        if nodes():
+            return find(text, part) is None
+    raise Failed("the screen can't be read")
+
+
 def tap(text, seconds=20, part=False):
     left, top, right, bottom = map(int, re.findall("[0-9]+", see(text, seconds, part).get("bounds")))
     shell(f"input tap {(left + right) // 2} {(top + bottom) // 2}")
@@ -187,8 +207,9 @@ def test(name, part=1):
         if ONLY and not any(word in name.lower() for word in ONLY):
             return
         print("::group::" + name, flush=True)
-        adb("logcat", "-c")
+        adb("logcat", "-b", "all", "-c")
         problem = ""
+        crash = ""
         tries = 0
         while True:
             tries += 1
@@ -204,18 +225,21 @@ def test(name, part=1):
             except Failed as e:
                 if tries < 4 and radio_dropped_it():
                     print("The radio of the emulator dropped the call, once more")
+                    crash += adb("logcat", "-d", "-b", "crash")
                     end_all()
                     show_calls()
                     home()
-                    adb("logcat", "-c")
+                    adb("logcat", "-b", "all", "-c")
                     continue
                 problem = str(e)
+            except Exception as e:
+                problem = f"the test itself is broken: {e!r}"
             break
         if problem:
             picture("failed-" + body.__name__)
             with open(f"{OUT}/{body.__name__}.txt", "w", encoding="utf-8") as file:
                 file.write(adb("logcat", "-d", "-b", "main,system,radio,events") + shell("dumpsys telecom"))
-        crash = adb("logcat", "-d", "-b", "crash")
+        crash += adb("logcat", "-d", "-b", "crash")
         if APP in crash:
             problem += " CRASH: " + crash[-3000:]
         errors = [line for line in adb("logcat", "-d", "-s", "Phone:W").splitlines() if " Phone" in line]
@@ -303,7 +327,7 @@ def other_side():
     gsm(f"cancel {ANNA}")
     wait_state(IDLE)
     time.sleep(4)
-    if find("Hang up") is not None:
+    if not is_gone("Hang up"):
         raise Failed("the page of the call is still there")
 
 
@@ -355,7 +379,7 @@ def locked_page():
 # Android can show the notification above the page. It must not ask for the PIN.
 @test("Locked and dark: the button in the notification")
 def locked_notification():
-    answer_locked("locked-notification", lambda: tap("Answer"))
+    answer_locked("locked-notification", lambda: tap_in_notification("Answer"))
 
 
 @test("A second call, dialed: hold and swap")
@@ -373,7 +397,11 @@ def two_calls():
     tap("Swap")
     time.sleep(3)
     picture("swapped")
-    see("Anna", part=True)
+    # The one that is talking is at the top
+    def top(text):
+        return int(re.findall("[0-9]+", see(text, part=True).get("bounds"))[1])
+    if top("Anna") > top("555-0303"):
+        raise Failed("it did not swap")
     tap("Hang up")
     time.sleep(4)
     picture("one-left")
@@ -414,6 +442,11 @@ def turn_on(name):
     time.sleep(1)
 
 
+# Those of this app that Android remembers, also the ones it ignored
+def vibrations():
+    return [line.strip() for line in shell("dumpsys vibrator_manager").splitlines() if APP in line and "status" in line.lower()]
+
+
 def restart():
     adb("reboot")
     time.sleep(20)
@@ -430,6 +463,7 @@ def restart():
 def outgoing():
     turn_on("Vibrate when they answer")
     picture("vibrate-setting")
+    before = vibrations()
     shell(f"am start -W -a android.intent.action.DIAL -d tel:{OTHER} {APP}")
     tap("Call")
     wait_state(TALKING)
@@ -440,8 +474,10 @@ def outgoing():
     picture("they-answered")
     tap("Hang up")
     wait_state(IDLE)
-    if APP not in shell("dumpsys vibrator_manager"):
-        raise Failed("it did not vibrate")
+    new = vibrations()[len(before):]
+    print("Vibrations:", new)
+    if len(new) != 1 or "ignored" in new[0].lower():
+        raise Failed(f"it did not vibrate once: {new}")
 
 
 @test("A note is shown when they call", 2)
@@ -525,7 +561,7 @@ def unknown():
     time.sleep(3)
     ring(SPAM)
     see("Answer")
-    if find("Incoming call, silent", part=True) is not None:
+    if not is_gone("Incoming call, silent", part=True):
         raise Failed("the second try is silent too")
     picture("second-try")
 
@@ -563,4 +599,5 @@ for name, is_good, note in results:
 if "GITHUB_STEP_SUMMARY" in os.environ:
     with open(os.environ["GITHUB_STEP_SUMMARY"], "a", encoding="utf-8") as file:
         file.write("\n".join(lines) + "\n")
-sys.exit(1 if bad else 0)
+# A wrong word in ONLY runs nothing
+sys.exit(1 if bad or not results else 0)
