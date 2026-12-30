@@ -182,7 +182,7 @@
     <string name="begins_with_speaker">Always begin with the speaker</string>
     <string name="begins_with_speaker_note">As soon as a call is answered. Not with headphones or in the car.</string>
     <string name="vibrates">Vibrate when they answer</string>
-    <string name="vibrates_note">Shortly, when you call somebody. So you know when to put the phone to your ear.</string>
+    <string name="vibrates_note">Once and short, when you call somebody. So you know when to put the phone to your ear.</string>
     <string name="replies">Messages for declining</string>
     <string name="replies_note">For \"Send a message\" when somebody calls</string>
     <string name="reply_label">Message %d</string>

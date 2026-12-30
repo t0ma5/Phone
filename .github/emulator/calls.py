@@ -572,11 +572,16 @@ def before_pin():
     shell(f"locksettings set-pin {PIN}")
     try:
         restart()
-        print("Unlocked:", shell("getprop sys.user.0.ce_available"))
+        if "RUNNING_LOCKED" not in shell("dumpsys user"):
+            raise Impossible("the emulator does not wait for the PIN")
         ring(ANNA)
         time.sleep(5)
         picture("before-pin")
-        see("Answer", part=True)
+        # The windows can't be read before the PIN, so: which app is in front?
+        front = " ".join(re.findall("ResumedActivity[:=].*", shell("dumpsys activity activities")))
+        print("In front:", front)
+        if "dialer" not in front:
+            raise Failed(f"nobody shows the call: {front}")
         gsm(f"cancel {ANNA}")
         wait_state(IDLE)
     finally:
