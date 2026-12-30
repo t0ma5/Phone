@@ -6,6 +6,7 @@ import android.annotation.SuppressLint
 import android.app.KeyguardManager
 import android.content.Context
 import android.content.Intent
+import android.media.AudioManager
 import android.os.Build
 import android.os.OutcomeReceiver
 import android.os.PowerManager
@@ -167,6 +168,14 @@ class PhoneService : InCallService(), Mixer {
         }
         return Way(kind, endpoint.identifier.toString(), endpoint.endpointName.toString())
     }
+
+    override val isMicrophoneOff: Boolean
+        get() = try {
+            getSystemService(AudioManager::class.java)?.isMicrophoneMute == true
+        } catch (e: RuntimeException) {
+            Log.w(TAG, "Is the microphone off?", e)
+            false
+        }
 
     override fun mute(on: Boolean) = setMuted(on)
 

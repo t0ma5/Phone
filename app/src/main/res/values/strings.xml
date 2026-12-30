@@ -154,6 +154,12 @@
     <string name="reminder_text">You wanted to call back</string>
     <string name="needs_notifications">Turn on notifications for this app first, or it can\'t remind you</string>
 
+    <!-- What was written down about a number -->
+    <string name="note">Note</string>
+    <string name="note_label">Shown when they call, also while the phone is locked</string>
+    <string name="save">Save</string>
+    <string name="note_removed">Note removed</string>
+
     <!-- Notifications -->
     <string name="reminders">Reminders</string>
     <string name="unmute">Unmute</string>
@@ -175,6 +181,8 @@
     <string name="fills_screen_note">Also while you use the phone. Otherwise they come as a notification at the top.</string>
     <string name="begins_with_speaker">Always begin with the speaker</string>
     <string name="begins_with_speaker_note">As soon as a call is answered. Not with headphones or in the car.</string>
+    <string name="vibrates">Vibrate when they answer</string>
+    <string name="vibrates_note">Shortly, when you call somebody. So you know when to put the phone to your ear.</string>
     <string name="replies">Messages for declining</string>
     <string name="replies_note">For \"Send a message\" when somebody calls</string>
     <string name="reply_label">Message %d</string>

@@ -31,9 +31,15 @@ private val awayFromSpeaker = listOf(WayKind.HEADSET, WayKind.BLUETOOTH, WayKind
 
 // What Android can do with the sound. There only while there is a call.
 interface Mixer {
+    // The one of the whole phone. It can be off although Telecom doesn't know it.
+    val isMicrophoneOff: Boolean get() = false
+
     fun mute(on: Boolean)
     fun send(to: Way)
 }
+
+// How long a call counts as just begun
+private const val START = 3_000L
 
 // Shown for a moment after the call
 class Ended(val info: Info)
@@ -55,12 +61,24 @@ class Calls {
     // A setting. Asked only at the moment it matters.
     var beginsWithSpeaker: () -> Boolean = { false }
 
+    // The other side has answered
+    var onAnswered: () -> Unit = {}
+
+    // Does something a second later
+    var later: (() -> Unit) -> Unit = {}
+    var clock: () -> Long = System::currentTimeMillis
+
     // Made silent here. Android has no place to ask for it.
     private val silenced = HashSet<Int>()
 
     // The first call that was answered asks for the speaker. Android may tell a moment later where the sound can go.
     private var hasBegun = false
     private var wantsSpeaker = false
+
+    // Some phones of OnePlus begin a call with the microphone off, although nobody asked for it. How often it may still be turned on.
+    private var unmutes = 0
+    private var begunAt = 0L
+    private var wasMutePressed = false
 
     val picked get() = pick(all)
     val isOnPhone get() = picked.main != null
@@ -79,8 +97,7 @@ class Calls {
         if (last != null && lines.isEmpty()) ended = Ended(last)
         changed()
         if (lines.isEmpty()) {
-            hasBegun = false
-            wantsSpeaker = false
+            forgetBeginning()
             sound = Sound()
         }
     }
@@ -90,18 +107,29 @@ class Calls {
 
     // Something is different: everything is read again
     fun changed() {
+        val dialed = all.filter { it.phase == Phase.DIALING && !it.isIncoming && !it.isConference }.map { it.id }
         all = lines.values.map { it.info }.map { if (it.id in silenced) it.copy(isSilent = true) else it }
-        if (!hasBegun && all.any { it.phase == Phase.ACTIVE }) {
+        val active = all.firstOrNull { it.phase == Phase.ACTIVE }
+        if (!hasBegun && active != null) {
             hasBegun = true
             wantsSpeaker = beginsWithSpeaker()
+            begunAt = clock()
+            // Not if the app was started again in the middle of a call: it may have been muted by hand before
+            if (!wasMutePressed && active.since > 0 && begunAt - active.since < START) {
+                unmutes = 2
+                later(::unmute)
+            }
         }
         beginWithSpeaker()
+        unmute()
         onChange()
+        if (all.any { it.id in dialed && it.phase == Phase.ACTIVE }) onAnswered()
     }
 
     fun heard(next: Sound) {
         sound = next
         beginWithSpeaker()
+        unmute()
         onChange()
     }
 
@@ -113,7 +141,23 @@ class Calls {
         sound.ways.firstOrNull { it.kind == WayKind.SPEAKER }?.let { mixer?.send(it) }
     }
 
-    fun mute(on: Boolean) = mixer?.mute(on)
+    // Only right after the beginning, and never after "Mute" was pressed: nobody may be heard who doesn't want to be
+    private fun unmute() {
+        if (unmutes == 0) return
+        if (clock() - begunAt !in 0..START) {
+            unmutes = 0
+            return
+        }
+        if (!sound.isMuted && mixer?.isMicrophoneOff != true) return
+        unmutes--
+        mixer?.mute(false)
+    }
+
+    fun mute(on: Boolean) {
+        wasMutePressed = true
+        unmutes = 0
+        mixer?.mute(on)
+    }
 
     fun send(to: Way) {
         // Chosen by hand: that counts
@@ -170,7 +214,13 @@ class Calls {
         mixer = null
         all = emptyList()
         sound = Sound()
+        forgetBeginning()
+    }
+
+    private fun forgetBeginning() {
         hasBegun = false
         wantsSpeaker = false
+        unmutes = 0
+        wasMutePressed = false
     }
 }

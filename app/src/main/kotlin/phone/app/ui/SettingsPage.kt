@@ -95,6 +95,7 @@ fun SettingsPage(app: PhoneApp, access: Access, messages: Messages, openPage: (P
             }
             Setting(R.string.fills_screen, R.string.fills_screen_note, settings.fillsScreen) { settings.fillsScreen = it }
             Setting(R.string.begins_with_speaker, R.string.begins_with_speaker_note, settings.beginsWithSpeaker) { settings.beginsWithSpeaker = it }
+            Setting(R.string.vibrates, R.string.vibrates_note, settings.vibratesWhenAnswered) { settings.vibratesWhenAnswered = it }
             Setting(R.string.asks_first, R.string.asks_first_note, settings.asksFirst) { settings.asksFirst = it }
             Press(stringResource(R.string.replies), stringResource(R.string.replies_note)) { openPage(Place.Replies) }
             if (app.sims.areSeveral) {

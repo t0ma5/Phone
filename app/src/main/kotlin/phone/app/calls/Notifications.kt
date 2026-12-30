@@ -126,7 +126,8 @@ class Notifications(private val app: PhoneApp) {
         val builder = NotificationCompat.Builder(app, if (isLoud) INCOMING else ONGOING)
             .setSmallIcon(R.drawable.ic_call)
             .setContentTitle(name)
-            .setContentText(app.getString(textOf(info)))
+            // The note is for whoever wonders whether to answer
+            .setContentText(listOf(app.getString(textOf(info)), if (isRinging) app.noteOf(info.number) else "").filter { it.isNotEmpty() }.joinToString(" · "))
             .setContentIntent(page)
             .setDeleteIntent(button(ButtonReceiver.AGAIN, info.id))
             .setCategory(NotificationCompat.CATEGORY_CALL)

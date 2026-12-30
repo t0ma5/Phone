@@ -205,6 +205,16 @@ class DataTest {
     }
 
     @Test
+    fun `a note belongs to the number, however it is written`() {
+        app.settings.setNote(app.numbers.key(ANNA), " Plumber, call after 5 ")
+        assertEquals("Plumber, call after 5", app.noteOf("040 1111111"))
+        assertEquals("", app.noteOf(JOSE))
+        assertEquals("", app.noteOf(""))
+        app.settings.setNote(app.numbers.key(ANNA), " ")
+        assertEquals("", app.noteOf(ANNA))
+    }
+
+    @Test
     fun `no reminder for a code`() {
         app.reminders.set("*21*0401111111#", System.currentTimeMillis() + 1000)
         assertTrue(app.reminders.all.isEmpty())

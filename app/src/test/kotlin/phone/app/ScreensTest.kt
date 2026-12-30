@@ -17,6 +17,8 @@ import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.hasSetTextAction
+import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.test.performTouchInput
 import java.io.File
 import java.time.Duration
@@ -197,6 +199,29 @@ class ScreensTest {
     }
 
     @Test
+    fun `a note is written, shown and removed`() {
+        fun write(text: String) {
+            rule.onNodeWithContentDescription("Menu").performClick()
+            rule.onNodeWithText("Note").performClick()
+            rule.waitForText("Save")
+            rule.onNode(hasSetTextAction()).performTextReplacement(text)
+        }
+        rule.waitForText("José")
+        rule.onAllNodesWithContentDescription("Details").onFirst().performClick()
+        rule.waitForText("Add to contacts")
+        write("Plumber")
+        rule.picture("note")
+        rule.onNodeWithText("Save").performClick()
+        rule.waitFor { app.noteOf(STRANGER) == "Plumber" }
+        rule.waitForText("Plumber")
+        rule.picture("number-note")
+        write("")
+        rule.onNodeWithText("Save").performClick()
+        rule.waitForText("Note removed")
+        assertEquals("", app.noteOf(STRANGER))
+    }
+
+    @Test
     fun `the way back to the call`() {
         rule.runOnUiThread { app.calls.add(FakeLine(Info(1, Phase.ACTIVE, ANNA, since = System.currentTimeMillis()), app.calls)) }
         rule.waitForText("Call with Anna Maria")
@@ -279,6 +304,14 @@ class CallScreensTest {
         rule.waitForText("Hide keys")
         rule.onNodeWithText("Hang up").assertIsDisplayed()
         rule.picture("talking-keys-large")
+    }
+
+    @Test
+    fun `the note is there while it rings`() {
+        rule.runOnUiThread { app.settings.setNote(app.numbers.key(ANNA), "Knows a good plumber, call after 5") }
+        rule.waitForText("Knows a good plumber")
+        rule.onNodeWithText("Answer").assertIsDisplayed()
+        rule.picture("ringing-note")
     }
 
     @Test

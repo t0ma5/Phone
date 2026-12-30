@@ -2,11 +2,16 @@ package phone.app
 
 import android.app.Application
 import android.app.role.RoleManager
+import android.os.Build
+import android.os.VibrationAttributes
+import android.os.VibrationEffect
+import android.os.Vibrator
 import android.util.Log
 import kotlinx.coroutines.CoroutineExceptionHandler
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import phone.app.calls.Calls
 import phone.app.calls.Notifications
@@ -40,6 +45,26 @@ class PhoneApp : Application() {
     // Only one app at a time can be the phone app. Not available on tablets that can't call.
     val isPhoneApp get() = getSystemService(RoleManager::class.java)?.isRoleHeld(RoleManager.ROLE_DIALER) == true
 
+    // What was written down about a number, empty if nothing. Also asked for while it rings, so it never throws.
+    fun noteOf(number: String): String = try {
+        if (number.isEmpty()) "" else settings.note(numbers.key(number))
+    } catch (e: RuntimeException) {
+        Log.w("Phone", "No note", e)
+        ""
+    }
+
+    private fun vibrate() {
+        try {
+            if (!settings.vibratesWhenAnswered) return
+            val vibrator = getSystemService(Vibrator::class.java) ?: return
+            val effect = VibrationEffect.createOneShot(80, VibrationEffect.DEFAULT_AMPLITUDE)
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) vibrator.vibrate(effect, VibrationAttributes.createForUsage(VibrationAttributes.USAGE_COMMUNICATION_REQUEST))
+            else vibrator.vibrate(effect)
+        } catch (e: RuntimeException) {
+            Log.w("Phone", "No vibration", e)
+        }
+    }
+
     // The missed calls are on the screen, so nobody has to be told about them any more
     fun seen() {
         scope.launch(Dispatchers.IO) { history.markSeen() }
@@ -48,6 +73,13 @@ class PhoneApp : Application() {
     override fun onCreate() {
         super.onCreate()
         calls.beginsWithSpeaker = { settings.beginsWithSpeaker }
+        calls.onAnswered = ::vibrate
+        calls.later = { what ->
+            scope.launch(Dispatchers.Main) {
+                delay(1_000)
+                what()
+            }
+        }
         // Later: the app may have been started for a call
         scope.launch(Dispatchers.Main) { ReminderReceiver.check(this@PhoneApp) }
     }

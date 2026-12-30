@@ -1,5 +1,5 @@
 # Simulated calls in an emulator: python3 calls.py phone.apk folder-for-pictures
-# ONLY="locked,second" runs only the tests with these words in their names.
+# ONLY="locked,second" runs only the tests with these words in their names. PART=1 or 2: only that half.
 # The people and numbers are made up. Each test goes on after a failed one.
 import os
 import re
@@ -10,6 +10,7 @@ import xml.etree.ElementTree as ET
 
 APK, OUT = sys.argv[1], sys.argv[2]
 ONLY = [word.strip().lower() for word in os.environ.get("ONLY", "").split(",") if word.strip()]
+PART = os.environ.get("PART", "")
 APP = "phone.app"
 ANNA, STRANGER, OTHER, SPAM = "6505550101", "6505550202", "6505550303", "6505550404"
 PIN = "1234"
@@ -179,8 +180,10 @@ def ring(number):
     wait_state(RINGING)
 
 
-def test(name):
+def test(name, part=1):
     def run(body):
+        if PART and PART != str(part):
+            return
         if ONLY and not any(word in name.lower() for word in ONLY):
             return
         print("::group::" + name, flush=True)
@@ -396,8 +399,37 @@ def second():
     picture("second-answered")
 
 
-@test("Calling from the dial pad")
+# Turns on a switch in the settings
+def turn_on(name):
+    show_calls()
+    tap("Menu")
+    tap("Settings")
+    see("Calls fill the screen", part=True)
+    for _ in range(8):
+        if find(name, part=True) is not None:
+            break
+        shell("input swipe 500 1500 500 900 500")
+        time.sleep(1)
+    tap(name, part=True)
+    time.sleep(1)
+
+
+def restart():
+    adb("reboot")
+    time.sleep(20)
+    adb("wait-for-device", seconds=300)
+    end = time.time() + 300
+    while shell("getprop sys.boot_completed").strip() != "1":
+        if time.time() > end:
+            raise Failed("the emulator did not start again")
+        time.sleep(3)
+    time.sleep(40)
+
+
+@test("Calling from the dial pad, it vibrates when they answer", 2)
 def outgoing():
+    turn_on("Vibrate when they answer")
+    picture("vibrate-setting")
     shell(f"am start -W -a android.intent.action.DIAL -d tel:{OTHER} {APP}")
     tap("Call")
     wait_state(TALKING)
@@ -408,9 +440,40 @@ def outgoing():
     picture("they-answered")
     tap("Hang up")
     wait_state(IDLE)
+    if APP not in shell("dumpsys vibrator_manager"):
+        raise Failed("it did not vibrate")
 
 
-@test("A missed call")
+@test("A note is shown when they call", 2)
+def note():
+    ring(OTHER)
+    gsm(f"cancel {OTHER}")
+    wait_state(IDLE)
+    time.sleep(3)
+    show_calls()
+    tap("Details")
+    see("Add to contacts")
+    tap("Menu")
+    tap("Note")
+    see("Save")
+    # The field is the only thing that can be typed into
+    field = next((node for node in nodes() if node.get("class") == "android.widget.EditText"), None)
+    if field is None:
+        raise Failed("there is no field for the note")
+    left, top, right, bottom = map(int, re.findall("[0-9]+", field.get("bounds")))
+    shell(f"input tap {(left + right) // 2} {(top + bottom) // 2}")
+    time.sleep(1)
+    shell("input text Plumber")
+    picture("note")
+    tap("Save")
+    see("Plumber")
+    home()
+    ring(OTHER)
+    see("Plumber", part=True)
+    picture("note-rings")
+
+
+@test("A missed call", 2)
 def missed():
     show_calls()
     home()
@@ -424,22 +487,14 @@ def missed():
     see("Call back")
 
 
-@test("Reminder of a missed call, also after a restart")
+@test("Reminder of a missed call, also after a restart", 2)
 def reminder():
     shell("cmd statusbar expand-notifications")
     tap("Remind me")
     tap("In 1 hour")
     time.sleep(2)
     picture("reminder-set")
-    adb("reboot")
-    time.sleep(20)
-    adb("wait-for-device", seconds=300)
-    end = time.time() + 300
-    while shell("getprop sys.boot_completed").strip() != "1":
-        if time.time() > end:
-            raise Failed("the emulator did not start again")
-        time.sleep(3)
-    time.sleep(40)
+    restart()
     shell("wm dismiss-keyguard")
     shell("svc power stayon true")
     adb("root")
@@ -454,19 +509,9 @@ def reminder():
     picture("reminder")
 
 
-@test("Unknown callers are silent, a second try rings")
+@test("Unknown callers are silent, a second try rings", 2)
 def unknown():
-    show_calls()
-    tap("Menu")
-    tap("Settings")
-    see("Ask before calling", part=True)
-    for _ in range(6):
-        if find("Silence unknown callers", part=True) is not None:
-            break
-        shell("input swipe 500 1500 500 900 500")
-        time.sleep(1)
-    tap("Silence unknown callers", part=True)
-    time.sleep(1)
+    turn_on("Silence unknown callers")
     picture("settings")
     home()
     ring(SPAM)
@@ -483,6 +528,30 @@ def unknown():
     if find("Incoming call, silent", part=True) is not None:
         raise Failed("the second try is silent too")
     picture("second-try")
+
+
+# Until the PIN was typed once, Android opens no app that was installed later. The phone app that came with the phone takes the call.
+@test("A call after a restart, before the PIN")
+def before_pin():
+    shell(f"locksettings set-pin {PIN}")
+    try:
+        restart()
+        print("Unlocked:", shell("getprop sys.user.0.ce_available"))
+        ring(ANNA)
+        time.sleep(5)
+        picture("before-pin")
+        see("Answer", part=True)
+        gsm(f"cancel {ANNA}")
+        wait_state(IDLE)
+    finally:
+        unlock()
+    time.sleep(5)
+    home()
+    ring(ANNA)
+    see("Answer")
+    if f"pkg={APP} " not in shell("dumpsys notification --noredact"):
+        raise Failed("after the PIN the call did not come to this app")
+    picture("after-pin")
 
 
 bad = [name for name, is_good, _ in results if is_good is False]

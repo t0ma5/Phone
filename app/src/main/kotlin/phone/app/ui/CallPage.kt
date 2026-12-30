@@ -179,6 +179,10 @@ private fun ColumnScope.Who(app: PhoneApp, info: Info, below: String) {
             color = colors.onSurfaceVariant, textAlign = TextAlign.Center, style = MaterialTheme.typography.bodyMedium,
         )
     }
+    val note = app.noteOf(info.number)
+    if (note.isNotEmpty()) {
+        Text(note, color = colors.onSurface, textAlign = TextAlign.Center, maxLines = 4, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.bodyMedium)
+    }
     // Not each second for a screen reader
     Text(
         below, if (info.phase == Phase.ACTIVE) Modifier else Modifier.semantics { liveRegion = LiveRegionMode.Polite },

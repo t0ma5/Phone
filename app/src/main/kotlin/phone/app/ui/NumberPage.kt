@@ -30,6 +30,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalResources
@@ -52,6 +53,7 @@ fun NumberPage(app: PhoneApp, access: Access, messages: Messages, caller: Caller
     var calls by remember { mutableStateOf<List<Entry>?>(null) }
     var isBlocked by remember { mutableStateOf(false) }
     var isChoosingSim by remember { mutableStateOf(false) }
+    var isWriting by rememberSaveable { mutableStateOf(false) }
     // Android doesn't tell when its list of blocked numbers changes
     var again by remember { mutableIntStateOf(0) }
 
@@ -73,6 +75,8 @@ fun NumberPage(app: PhoneApp, access: Access, messages: Messages, caller: Caller
     val unblocked = stringResource(R.string.unblocked)
     val willAsk = stringResource(R.string.will_ask)
     val reminderRemoved = stringResource(R.string.reminder_removed)
+    val noteRemoved = stringResource(R.string.note_removed)
+    val note = app.noteOf(number)
     val reminder = if (number.isEmpty()) null else app.reminders.find(number)
 
     fun open(intent: Intent) {
@@ -94,6 +98,14 @@ fun NumberPage(app: PhoneApp, access: Access, messages: Messages, caller: Caller
 
     val shown = calls?.filterNot { it.id in app.history.hidden }
     if (isChoosingSim) SimBox(app, number) { isChoosingSim = false }
+    if (isWriting) {
+        NoteBox(app, number, { isWriting = false }) { text ->
+            isWriting = false
+            val key = app.numbers.key(number)
+            app.settings.setNote(key, text)
+            if (text.isEmpty() && note.isNotEmpty()) messages.show(noteRemoved, { app.settings.setNote(key, note) })
+        }
+    }
 
     ToolScreen(nameOf(app, number), back, {
         MenuAction(R.drawable.ic_more, stringResource(R.string.menu)) {
@@ -117,6 +129,7 @@ fun NumberPage(app: PhoneApp, access: Access, messages: Messages, caller: Caller
                         messages.show(reminderRemoved, { app.reminders.set(number, reminder.at) })
                     }
                 },
+                if (number.isEmpty()) null else Choice(R.string.note) { isWriting = true },
                 // The last digits are what differs
                 if (known == null && number.count { it.isDigit() } > 7) Choice(R.string.silence_similar) { openPage(Place.Series(app.numbers.pretty(number).trim().dropLast(4).trim())) } else null,
                 if (number.isEmpty()) null else Choice(if (isBlocked) R.string.unblock else R.string.block) { setBlocked(!isBlocked) },
@@ -135,6 +148,7 @@ fun NumberPage(app: PhoneApp, access: Access, messages: Messages, caller: Caller
                             SelectionContainer { Text(app.numbers.pretty(number), color = MaterialTheme.colorScheme.onSurface, style = MaterialTheme.typography.headlineSmall) }
                             val kind = known?.kind.orEmpty()
                             if (kind.isNotEmpty()) Text(kind, color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
+                            if (note.isNotEmpty()) SelectionContainer { Text(note, Modifier.padding(top = 4.dp), MaterialTheme.colorScheme.onSurface, style = MaterialTheme.typography.bodyMedium) }
                             if (reminder != null) Text(stringResource(R.string.reminder_at, fullTime(reminder.at)), color = MaterialTheme.colorScheme.onSurface, style = MaterialTheme.typography.bodySmall)
                         }
                         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {

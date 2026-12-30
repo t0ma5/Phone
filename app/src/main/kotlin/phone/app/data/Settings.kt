@@ -19,6 +19,7 @@ class Settings(context: Context) {
     // The page of a call instead of a notification, also while the phone is in use
     var fillsScreen by Saved(store, "fillsScreen", false)
     var beginsWithSpeaker by Saved(store, "beginsWithSpeaker", false)
+    var vibratesWhenAnswered by Saved(store, "vibratesWhenAnswered", false)
     var asksFirst by Saved(store, "asksFirst", false)
     var keySounds by Saved(store, "keySounds", true)
 
@@ -52,6 +53,9 @@ class Settings(context: Context) {
     // Which number of a contact to call without asking, "key of the contact +358401234567"
     private var numberFor by Saved<Set<String>>(store, "numberFor", emptySet())
 
+    // What was written down about a number, "+358401234567 Plumber"
+    private var notes by Saved<Set<String>>(store, "notes", emptySet())
+
     fun speed(key: Int): String? = speed.read("$key")
 
     fun setSpeed(key: Int, number: String?) {
@@ -71,6 +75,13 @@ class Settings(context: Context) {
 
     fun setSimFor(number: String, sim: String?) {
         simFor = simFor.with(number, sim)
+    }
+
+    // number: as Numbers.key makes it
+    fun note(number: String): String = notes.read(number).orEmpty()
+
+    fun setNote(number: String, text: String) {
+        notes = notes.with(number, text.trim().ifEmpty { null })
     }
 
     fun numberFor(contact: String): String? = numberFor.read(contact)

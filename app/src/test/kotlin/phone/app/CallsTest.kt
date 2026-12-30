@@ -38,6 +38,8 @@ class CallsTest {
         val sent = ArrayList<Way>()
         val muted = ArrayList<Boolean>()
 
+        override var isMicrophoneOff = false
+
         override fun mute(on: Boolean) {
             muted += on
         }
@@ -112,6 +114,89 @@ class CallsTest {
         assertFalse(calls.sound.isMuted)
         calls.heard(Sound(isMuted = true))
         assertTrue(calls.sound.isMuted)
+    }
+
+    // An incoming call that is answered at NOW. The clock of the test can go on.
+    private class Beginning(val mixer: FakeMixer = FakeMixer()) {
+        var now = NOW
+        val waiting = ArrayList<() -> Unit>()
+        val calls = Calls().also {
+            it.mixer = mixer
+            it.clock = { now }
+            it.later = { what -> waiting += what }
+        }
+
+        fun answer(since: Long = NOW) = calls.add(FakeLine(Info(1, Phase.ACTIVE, isIncoming = true, since = since), calls))
+    }
+
+    @Test
+    fun `a call that begins muted is unmuted, at most twice`() {
+        val test = Beginning()
+        test.calls.heard(Sound(isMuted = true))
+        assertTrue(test.mixer.muted.isEmpty())
+        test.answer()
+        assertEquals(listOf(false), test.mixer.muted)
+        test.calls.heard(Sound(isMuted = true))
+        test.calls.heard(Sound(isMuted = true))
+        assertEquals(listOf(false, false), test.mixer.muted)
+    }
+
+    @Test
+    fun `also if only the microphone of the phone is off, a moment later`() {
+        val test = Beginning()
+        test.answer()
+        assertTrue(test.mixer.muted.isEmpty())
+        test.mixer.isMicrophoneOff = true
+        test.now += 1000
+        test.waiting.forEach { it() }
+        assertEquals(listOf(false), test.mixer.muted)
+    }
+
+    @Test
+    fun `nobody is unmuted who wants to be muted`() {
+        // Pressed before the other side answered
+        val before = Beginning()
+        before.calls.mute(true)
+        before.calls.heard(Sound(isMuted = true))
+        before.answer()
+        assertEquals(listOf(true), before.mixer.muted)
+        // Pressed right after
+        val after = Beginning()
+        after.answer()
+        after.calls.mute(true)
+        after.calls.heard(Sound(isMuted = true))
+        assertEquals(listOf(true), after.mixer.muted)
+        // With a button of the headphones, later
+        val later = Beginning()
+        later.answer()
+        later.now += 5000
+        later.calls.heard(Sound(isMuted = true))
+        assertTrue(later.mixer.muted.isEmpty())
+        // The app was started again during the call
+        val again = Beginning()
+        again.calls.heard(Sound(isMuted = true))
+        again.answer(since = NOW - MINUTE)
+        assertTrue(again.mixer.muted.isEmpty())
+        assertTrue(again.waiting.isEmpty())
+    }
+
+    @Test
+    fun `tells when the other side answers, only for calls that were dialed`() {
+        val calls = Calls()
+        var answered = 0
+        calls.onAnswered = { answered++ }
+        val dialed = FakeLine(Info(1, Phase.DIALING), calls)
+        calls.add(dialed)
+        assertEquals(0, answered)
+        dialed.resume()
+        assertEquals(1, answered)
+        calls.hold(1)
+        calls.resume(1)
+        assertEquals(1, answered)
+        calls.add(FakeLine(Info(2, Phase.RINGING, isIncoming = true), calls))
+        calls.answer(2)
+        calls.add(FakeLine(Info(3, Phase.ACTIVE, isConference = true), calls))
+        assertEquals(1, answered)
     }
 
     @Test

@@ -1,4 +1,4 @@
-// "Remind me", the question before a call, and the page for series of numbers
+// "Remind me", notes, the question before a call, and the page for series of numbers
 package phone.app.ui
 
 import androidx.compose.foundation.layout.Arrangement
@@ -20,6 +20,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import java.time.LocalDateTime
@@ -46,6 +47,19 @@ fun ReminderBox(app: PhoneApp, number: String, onClose: () -> Unit, onChoose: (L
                 BoxRow(stringResource(name), clock(millisOf(time))) { onChoose(millis(soon, time)) }
             }
         }
+    }
+}
+
+private const val LONGEST_NOTE = 200
+
+@Composable
+fun NoteBox(app: PhoneApp, number: String, onClose: () -> Unit, onSave: (String) -> Unit) {
+    var text by rememberSaveable { mutableStateOf(app.noteOf(number)) }
+    Question(stringResource(R.string.note), nameOf(app, number), stringResource(R.string.save), onClose, { onSave(text.trim()) }) {
+        LineField(
+            text, { text = it.take(LONGEST_NOTE) }, stringResource(R.string.note_label),
+            keyboard = KeyboardOptions(KeyboardCapitalization.Sentences, imeAction = ImeAction.Done), onDone = { onSave(text.trim()) },
+        )
     }
 }
 
