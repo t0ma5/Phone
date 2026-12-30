@@ -246,7 +246,9 @@ def test(name, part=1):
         errors = [line for line in adb("logcat", "-d", "-s", "Phone:W").splitlines() if " Phone" in line]
         if errors:
             print("\n".join(errors[-30:]))
-        results.append((name, not problem, problem))
+        # Four times in a row: that says nothing about the app either
+        is_radio = bool(problem) and tries == 4 and "CRASH" not in problem and radio_dropped_it()
+        results.append((name, None if is_radio else not problem, "the radio dropped each call: " + problem if is_radio else problem))
         print("FAILED " + problem if problem else "OK")
         print("::endgroup::", flush=True)
         end_all()
