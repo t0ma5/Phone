@@ -140,7 +140,8 @@ def tap_in_notification(text, seconds=15):
     end = time.time() + seconds
     while time.time() < end:
         for node in nodes():
-            if node.get("package") == "com.android.systemui" and any(text.lower() in has for has in words(node)):
+            # Android's own buttons have such a name, those of the page have none
+            if node.get("resource-id", "").startswith("android:") and any(text.lower() in has for has in words(node)):
                 left, top, right, bottom = map(int, re.findall("[0-9]+", node.get("bounds")))
                 shell(f"input tap {(left + right) // 2} {(top + bottom) // 2}")
                 return
@@ -444,7 +445,7 @@ def turn_on(name):
 
 # Those of this app that Android remembers, also the ones it ignored
 def vibrations():
-    return [line.strip() for line in shell("dumpsys vibrator_manager").splitlines() if APP in line and "status" in line.lower()]
+    return [line.strip() for line in shell("dumpsys vibrator_manager").splitlines() if APP in line]
 
 
 def restart():
